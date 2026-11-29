@@ -305,18 +305,61 @@ def rates_with_cache(key: str, now: datetime) -> dict | None:
     return None
 
 
+API_CACHE = Path("api_cache.json")
+def trades_from_supabase(code: str, ym: str) -> list[dict]:
+    """국토부 API가 안 될 때: 매일 적재해 둔 Supabase 거래(해제 건 제외)로 같은 형식을 만든다."""
+    import ingest  # 공개 anon 키·주소
+    out, offset = [], 0
+    while True:
+        q = urllib.parse.urlencode({"select": "apt,dong,jibun,area,floor,price,deal_date,build_year",
+                                    "sgg_cd": f"eq.{code}", "deal_ym": f"eq.{ym}", "order": "id", "offset": offset, "limit": 1000})
+        req = urllib.request.Request(f"{ingest.SB_URL}/rest/v1/apt_trades?{q}",
+                                     headers={"apikey": ingest.SB_KEY, "Authorization": f"Bearer {ingest.SB_KEY}"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            rows = json.loads(r.read().decode("utf-8"))
+        out += [{"apt": x["apt"], "dong": x["dong"], "area": float(x["area"] or 84), "floor": str(x["floor"] if x["floor"] is not None else ""),
+                 "price": x["price"], "date": x["deal_date"], "built": str(x["build_year"] or ""), "jibun": x["jibun"]} for x in rows]
+        if len(rows) < 1000:
+            return out
+        offset += 1000
+
+
 def build(key: str, now: datetime) -> dict:
     yms = months_back(now, MONTHS)
     codes = sorted({c for a in AREAS for c in as_codes(a[2])})
     trades: dict[str, dict[str, list[dict]]] = {}
     rents: dict[str, dict[str, list[dict]]] = {}
+    # 국토부 API가 일시 장애(HTTP_ERROR 등)여도 페이지는 갱신한다:
+    # 매매는 Supabase 적재본, 전월세는 마지막으로 받은 값(Actions 캐시)을 쓴다.
+    cache = json.loads(API_CACHE.read_text(encoding="utf-8")) if API_CACHE.exists() else {}
+    notes = set()
     for code in codes:
         trades[code], rents[code] = {}, {}
         for ym in yms:
-            trades[code][ym] = parse_trades(fetch_all(TRADE_URL, code, ym, key))
-            rents[code][ym] = parse_rents(fetch_all(RENT_URL, code, ym, key))
+            try:
+                trades[code][ym] = parse_trades(fetch_all(TRADE_URL, code, ym, key))
+            except Exception as e:
+                print(f"  매매 API 실패 → Supabase 적재본 사용: {e}")
+                trades[code][ym] = trades_from_supabase(code, ym)
+                notes.add("매매")
+            try:
+                rents[code][ym] = parse_rents(fetch_all(RENT_URL, code, ym, key))
+                cache[f"R|{code}|{ym}"] = rents[code][ym]
+            except Exception as e:
+                print(f"  전월세 API 실패 → 마지막 성공값 사용: {e}")
+                rents[code][ym] = cache.get(f"R|{code}|{ym}", [])
+                notes.add("전월세")
             print(f"{code} {ym}: 매매 {len(trades[code][ym])}건, 전월세 {len(rents[code][ym])}건")
+    keep = {f"R|{c}|{ym}" for c in codes for ym in yms}
+    API_CACHE.write_text(json.dumps({k: v for k, v in cache.items() if k in keep}, ensure_ascii=False), encoding="utf-8")
+    note = ""
+    if notes:
+        note = ("국토부 실거래가 API 일시 장애로 "
+                + ("매매는 매일 적재해 둔 거래 DB, " if "매매" in notes else "")
+                + ("전월세는 마지막으로 받은 값" if "전월세" in notes else "")
+                + "으로 표시 중입니다.").replace(", 으로", "으로")
     return {
+        "apiNote": note,
         "updated": now.strftime("%Y-%m-%d %H:%M"),
         "areas": [
             {"key": k, "name": name, "codes": list(as_codes(code)), "dongs": dongs, "group": group,

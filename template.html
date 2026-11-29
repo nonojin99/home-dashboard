@@ -485,6 +485,12 @@ sel.addEventListener('change', () => {
   render(sel.value);
 });
 $('updated').textContent = DATA.updated;
+if (DATA.apiNote) {  // 국토부 API 장애 때 대체 데이터로 갱신했음을 알린다
+  const n = document.createElement('div');
+  n.style.cssText = 'margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(217,119,6,.15);color:#d97706;font-size:13px';
+  n.textContent = '⚠ ' + DATA.apiNote;
+  $('updated').closest('div').after(n);
+}
 rateChart();
 render(sel.value);
 let rw = window.innerWidth;
