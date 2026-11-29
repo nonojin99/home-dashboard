@@ -135,7 +135,12 @@ def fetch_all(url: str, region: str, ym: str, key: str) -> list[ET.Element]:
         code = root.findtext(".//resultCode") or ""
         if code not in ("000", "00"):
             msg = root.findtext(".//resultMsg") or ""
-            raise RuntimeError(f"{region} {ym} API 오류 {code}: {msg}")
+            # 공공데이터포털 공통 오류(인증키·트래픽 초과 등)는 형식이 달라 resultCode가 비어 있다
+            auth = root.findtext(".//returnAuthMsg") or ""
+            reason = root.findtext(".//returnReasonCode") or ""
+            err = root.findtext(".//errMsg") or ""
+            raw = ET.tostring(root, encoding="unicode")[:300] if not (msg or auth) else ""
+            raise RuntimeError(f"{region} {ym} API 오류 {code or reason}: {msg or auth} {err} {raw}".strip())
         page_items = root.findall(".//item")
         items.extend(page_items)
         total = int(root.findtext(".//totalCount") or "0")
