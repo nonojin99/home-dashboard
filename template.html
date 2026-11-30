@@ -528,18 +528,52 @@ function loadKakao() {
 }
 
 // 지번 주소로 먼저 찾고, 없으면 시 이름만으로, 그래도 없으면 단지 이름으로 찾는다
+// 단지 좌표: 메모리 → 이 브라우저(localStorage) → 공용 캐시(Supabase complex_geo) → 카카오 순으로 찾는다.
+// 카카오에서 새로 찾은 좌표는 공용 캐시에 올려서, 같은 단지는 어느 기기에서든 다시 지오코딩하지 않는다(카카오 쿼터 절약).
+const GEO_LS = 'geoCacheV1';
+let geoLocal = {};
+try { geoLocal = JSON.parse(localStorage.getItem(GEO_LS) || '{}'); } catch (e) {}
+let geoSaveTimer = null, geoPutQueue = [], kakaoGeoCalls = 0;
+const KAKAO_GEO_LIMIT = 1500;  // 한 번 방문에서 카카오에 새로 묻는 최대 건수
+const geoKey = (c, code) => code + '|' + c.dong + '|' + c.jibun + '|' + c.apt;
+function geoRemember(key, pos, share) {
+  geoLocal[key] = [Math.round(pos.lat * 1e6) / 1e6, Math.round(pos.lng * 1e6) / 1e6];
+  if (share) geoPutQueue.push({key, lat: pos.lat, lng: pos.lng});
+  clearTimeout(geoSaveTimer);
+  geoSaveTimer = setTimeout(() => {
+    try { localStorage.setItem(GEO_LS, JSON.stringify(geoLocal)); } catch (e) {}
+    const rows = geoPutQueue.splice(0, 500);
+    if (rows.length) fetch(SB_URL + '/rest/v1/rpc/geo_put', {method: 'POST', headers: {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify({p_rows: rows})}).catch(() => {});
+  }, 1500);
+}
+// 그리기 전에 공용 캐시에서 한꺼번에 받아 둔다
+async function geoPrefetch(list) {
+  const need = [...new Set(list.map((c) => geoKey(c, c.sgg_cd)))].filter((k) => !geoLocal[k] && !mapState.geo.has(k));
+  for (let i = 0; i < need.length; i += 500) {
+    try {
+      const r = await fetch(SB_URL + '/rest/v1/rpc/geo_get', {method: 'POST', headers: {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify({p_keys: need.slice(i, i + 500)})});
+      if (r.ok) (await r.json()).forEach((g) => geoRemember(g.key, g, false));
+    } catch (e) {}
+  }
+}
 function geocode(c, code) {
-  const key = code + '|' + c.dong + '|' + c.jibun + '|' + c.apt;
+  const key = geoKey(c, code);
   if (mapState.geo.has(key)) return mapState.geo.get(key);
+  if (geoLocal[key]) { const p = Promise.resolve({lat: geoLocal[key][0], lng: geoLocal[key][1]}); mapState.geo.set(key, p); return p; }
+  if (kakaoGeoCalls >= KAKAO_GEO_LIMIT) return Promise.resolve(null);
   const sgg = DATA.sggNames[code] || '';
   const city = sgg.split(' ').slice(0, 2).join(' ');
   const geocoder = new kakao.maps.services.Geocoder();
   const places = new kakao.maps.services.Places();
-  const byAddr = (q) => new Promise((res) => geocoder.addressSearch(q, (r, st) => res(st === kakao.maps.services.Status.OK && r.length ? {lat: +r[0].y, lng: +r[0].x} : null)));
-  const byWord = (q) => new Promise((res) => places.keywordSearch(q, (r, st) => res(st === kakao.maps.services.Status.OK && r.length ? {lat: +r[0].y, lng: +r[0].x} : null)));
-  const p = (async () => (await byAddr(`${sgg} ${c.dong} ${c.jibun}`))
-    || (await byAddr(`${city} ${c.dong} ${c.jibun}`))
-    || (await byWord(`${city} ${c.dong} ${c.apt}`)))();
+  const byAddr = (q) => new Promise((res) => { kakaoGeoCalls++; geocoder.addressSearch(q, (r, st) => res(st === kakao.maps.services.Status.OK && r.length ? {lat: +r[0].y, lng: +r[0].x} : null)); });
+  const byWord = (q) => new Promise((res) => { kakaoGeoCalls++; places.keywordSearch(q, (r, st) => res(st === kakao.maps.services.Status.OK && r.length ? {lat: +r[0].y, lng: +r[0].x} : null)); });
+  const p = (async () => {
+    const pos = (await byAddr(`${sgg} ${c.dong} ${c.jibun}`))
+      || (await byAddr(`${city} ${c.dong} ${c.jibun}`))
+      || (await byWord(`${city} ${c.dong} ${c.apt}`));
+    if (pos) geoRemember(key, pos, true);
+    return pos;
+  })();
   mapState.geo.set(key, p);
   return p;
 }
@@ -916,6 +950,8 @@ async function mapDraw(focus) {
   if (!mapState.map) return;
   if (!list.length) { mapMsg(mapState.data.length ? '조건에 맞는 단지가 없습니다' : '최근 거래가 있는 단지가 없습니다'); return; }
   mapMsg('단지 위치를 찾는 중 (0/' + list.length + ')');
+  await geoPrefetch(list);
+  if (token !== mapState.token) return;
   const bounds = new kakao.maps.LatLngBounds();
   let done = 0, found = 0;
   const queue = list.slice();
