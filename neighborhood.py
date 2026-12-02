@@ -20,6 +20,7 @@ DK = os.environ.get("DATA_GO_KR_API_KEY", "")
 SK = os.environ.get("SCHOOLINFO_API_KEY", "")
 TOKEN = os.environ.get("TRADE_INGEST_TOKEN", "")
 STORE_PER_RUN = int(os.environ.get("STORE_PER_RUN", "250"))
+STORE_SECONDS = int(os.environ.get("STORE_SECONDS", "480"))  # 상가 수집은 최대 8분: 페이지 배포가 늦어지지 않게
 RADIUS = 500
 SI_URL = "https://www.schoolinfo.go.kr/openApi.do"
 SEMAS_URL = "https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius"
@@ -143,12 +144,17 @@ def main():
     cutoff = datetime.now(timezone.utc) - timedelta(days=30)
     stale = [t for t in targets if not t.get("stores_at") or datetime.fromisoformat(t["stores_at"].replace("Z", "+00:00")) < cutoff]
     store_keys = {t["key"] for t in stale[:STORE_PER_RUN]} if DK else set()
-    rows, fails = [], 0
+    rows, fails, done = [], 0, 0
+    started = time.time()
     for t in targets:
         r = {"key": t["key"], "schools": nearest_schools(t["lat"], t["lng"], schools) if schools else None}
+        if t["key"] in store_keys and time.time() - started > STORE_SECONDS:
+            store_keys = set()
+            print(f"상가 수집 시간 {STORE_SECONDS}초를 넘겨 나머지는 다음 회차로 미룹니다")
         if t["key"] in store_keys:
             try:
                 r["stores"] = fetch_stores(t["lat"], t["lng"])
+                done += 1
             except Exception as e:
                 fails += 1
                 print(f"  상가 {t['key']} 실패: {e}")
@@ -159,7 +165,7 @@ def main():
     n = 0
     for i in range(0, len(rows), 100):
         n += rpc("nbhd_put", {"p_token": TOKEN, "p_rows": rows[i:i + 100]}) or 0
-    print(f"저장 {n}곳 · 상가 갱신 {len(store_keys)}곳 (남은 미수집 {max(0, len(stale) - len(store_keys))}곳)")
+    print(f"저장 {n}곳 · 상가 갱신 {done}곳 (남은 미수집 {max(0, len(stale) - done)}곳)")
     return 0
 
 
