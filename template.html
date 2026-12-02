@@ -157,6 +157,8 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
       <label>가격(억) 이상<input id="mMin" type="number" step="0.1" placeholder="제한 없음"></label>
       <label>가격(억) 이하<input id="mMax" type="number" step="0.1" placeholder="제한 없음"></label>
       <label>준공 연도 이후<input id="mBuilt" type="number" step="1" placeholder="제한 없음"></label>
+      <label>초등학교 거리<select id="mSchool"><option value="all">제한 없음</option><option value="300">300m 이내 (초품아급)</option><option value="500">500m 이내 (길 하나 건너)</option><option value="800">800m 이내</option></select></label>
+      <label>회사(화성캠퍼스) 직선거리<select id="mWork"><option value="all">제한 없음</option><option value="5">5km 이내</option><option value="10">10km 이내</option><option value="15">15km 이내</option></select></label>
       <label>추천 구분<select id="mReco"><option value="all">전체</option><option value="drop10">신고가보다 10% 이상 싼 단지</option><option value="fair">기대가보다 5% 이상 싼 단지</option><option value="near">신고가 근처 (3% 이내)</option><option value="down">직전 거래보다 내린 단지</option><option value="hot">거래 활발 (30일 건수 증가)</option></select></label>
       <label>핀 색 기준<select id="mColor"><option value="drop" selected>신고가 대비 하락률</option><option value="zone">시·구</option></select></label>
     </div>
@@ -167,7 +169,7 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
     <div class="map-info" id="mapInfo"></div>
     <h2 style="margin-top:18px">결과 목록 <span class="muted" id="mResNote">· 행을 누르면 지도에서 보여줍니다 · 열 제목으로 정렬</span></h2>
     <div class="tw"><table id="mRes">
-      <thead><tr><th class="sortable" data-k="apt" style="text-align:left">단지</th><th class="sortable" data-k="region">지역</th><th class="sortable" data-k="build_year">준공</th><th class="sortable" data-k="last_price">최근 거래가</th><th class="sortable" data-k="drop_pct">신고가 대비</th><th class="sortable" data-k="gap">기대가 대비</th><th class="sortable" data-k="cnt30">30일 거래</th><th class="sortable" data-k="building_score">건물</th></tr></thead>
+      <thead><tr><th class="sortable" data-k="apt" style="text-align:left">단지</th><th class="sortable" data-k="region">지역</th><th class="sortable" data-k="build_year">준공</th><th class="sortable" data-k="last_price">최근 거래가</th><th class="sortable" data-k="drop_pct">신고가 대비</th><th class="sortable" data-k="gap">기대가 대비</th><th class="sortable" data-k="elemM">초등학교</th><th class="sortable" data-k="workKm">회사</th><th class="sortable" data-k="cnt30">30일 거래</th><th class="sortable" data-k="building_score">건물</th></tr></thead>
       <tbody id="mResRows"></tbody>
     </table></div>
   </section>
@@ -607,7 +609,7 @@ function matchQ(c, q) {
 
 
 // 필터 상태 저장: 다시 열어도 같은 조건으로
-const F_IDS = ['mSize', 'mMonths', 'mMin', 'mMax', 'mBuilt', 'mReco', 'mColor'];
+const F_IDS = ['mSize', 'mMonths', 'mMin', 'mMax', 'mBuilt', 'mSchool', 'mWork', 'mReco', 'mColor'];
 function saveFilters() {
   try { localStorage.setItem('find', JSON.stringify({f: Object.fromEntries(F_IDS.map((id) => [id, $(id).value])), r: [...mapState.regions], s: mapState.sort})); } catch (e) {}
 }
@@ -635,6 +637,8 @@ function filterSummary() {
   p.push('최근 ' + $('mMonths').value + '개월');
   if (mn != null || mx != null) p.push((mn ?? '') + '~' + (mx ?? '') + '억');
   if (bt != null) p.push(bt + '년 이후');
+  if ($('mSchool').value !== 'all') p.push('초등학교 ' + $('mSchool').value + 'm');
+  if ($('mWork').value !== 'all') p.push('회사 ' + $('mWork').value + 'km');
   if ($('mReco').value !== 'all') p.push($('mReco').selectedOptions[0].textContent);
   $('mFiltSum').textContent = '· ' + p.join(' · ');
 }
@@ -767,6 +771,57 @@ function attachSuggest(input, box, getData, onPick) {
   });
 }
 
+// ---- 단지 주변: 학교(학교알리미)·상권(소상공인 상가정보)·회사 거리 ----
+// 매일 Actions가 complex_nbhd에 저장해 둔 값을 단지 목록과 함께 붙인다. 좌표는 complex_geo.
+const WORK = {name: '삼성전자 화성캠퍼스', addr: '경기 화성시 삼성전자로 1'};
+let workPos = null;
+try { workPos = JSON.parse(localStorage.getItem('workPosV1') || 'null'); } catch (e) {}
+function ensureWorkPos() {
+  if (workPos || !window.kakao || !kakao.maps.services) return;
+  new kakao.maps.services.Geocoder().addressSearch(WORK.addr, (r, st) => {
+    if (st === kakao.maps.services.Status.OK && r.length) {
+      workPos = {lat: +r[0].y, lng: +r[0].x};
+      try { localStorage.setItem('workPosV1', JSON.stringify(workPos)); } catch (e) {}
+      if (mapState.data.length) { mapState.data.forEach((c) => { c.workKm = workKm(c); }); mapDraw(); }
+    }
+  });
+}
+function distKm(a, b) {
+  const R = 6371, rad = Math.PI / 180, dp = (b.lat - a.lat) * rad, dl = (b.lng - a.lng) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function cPos(c) { const g = geoLocal[geoKey(c, c.sgg_cd)]; return g ? {lat: g[0], lng: g[1]} : (c.pos || null); }
+function workKm(c) { const p = cPos(c); return workPos && p ? Math.round(distKm(p, workPos) * 10) / 10 : null; }
+const elemOf = (c) => (c.nbhd && c.nbhd.schools && c.nbhd.schools['초'] && c.nbhd.schools['초'][0]) || null;
+async function nbhdLoad(data) {
+  const byKey = new Map(data.map((c) => [geoKey(c, c.sgg_cd), c]));
+  const keys = [...byKey.keys()];
+  for (let i = 0; i < keys.length; i += 500) {
+    try {
+      const r = await fetch(SB_URL + '/rest/v1/rpc/nbhd_get', {method: 'POST', headers: {apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify({p_keys: keys.slice(i, i + 500)})});
+      if (r.ok) (await r.json()).forEach((n) => { const c = byKey.get(n.key); if (c) c.nbhd = n; });
+    } catch (e) {}
+  }
+  // 좌표가 공용 캐시에만 있는 단지도 회사 거리를 계산할 수 있게 받아 둔다
+  await geoPrefetch(data);
+  data.forEach((c) => { const e = elemOf(c); c.elemM = e ? e.m : null; c.workKm = workKm(c); });
+}
+function nbhdText(c) {
+  const p = [];
+  const sc = c.nbhd && c.nbhd.schools;
+  if (sc) {
+    const one = (k) => sc[k] && sc[k][0] ? `${sc[k][0].name} ${sc[k][0].m}m` : null;
+    p.push('학교: ' + ['초', '중', '고'].map(one).filter(Boolean).join(' · '));
+  } else p.push('학교: 수집 대기');
+  const st = c.nbhd && c.nbhd.stores;
+  if (st) p.push(`반경 500m: 학원 ${st['학원']} · 병의원 ${st['병의원']}(소아과 ${st['소아과']}) · 약국 ${st['약국']} · 마트·편의점 ${st['마트·편의점']} · 카페 ${st['카페']}`);
+  else p.push('상권: 수집 대기');
+  const w = workKm(c);
+  if (w != null) p.push(`${WORK.name} 직선 ${w}km`);
+  return p.join(' | ');
+}
+
 async function mapLoad() {
   const [lo, hi] = sizeRange();
   const key = JSON.stringify([lo, hi]);
@@ -774,6 +829,7 @@ async function mapLoad() {
   mapMsg('단지 목록을 불러오는 중…');
   $('mapCount').textContent = '불러오는 중…';
   mapState.data = await loadComplexes(lo, hi);
+  await nbhdLoad(mapState.data);
   mapState.loadKey = key;
   if (typeof buyRender === 'function') buyRender();
 }
@@ -798,6 +854,9 @@ function mapFiltered(ignoreRegion) {
     if (reco === 'near' && !(c.drop_pct <= 3)) return false;
     if (reco === 'down' && !(c.chg_prev != null && c.chg_prev < 0)) return false;
     if (reco === 'hot' && !(c.cnt30 > c.cnt30_prev)) return false;
+    const sch = $('mSchool').value, wk = $('mWork').value;
+    if (sch !== 'all' && !(elemOf(c) && elemOf(c).m <= +sch)) return false;
+    if (wk !== 'all' && !(workKm(c) != null && workKm(c) <= +wk)) return false;
     return matchQ(c, mapState.q);
   });
 }
@@ -836,6 +895,9 @@ async function showInfo(c, zoneName) {
   const bld = document.createElement('div');
   bld.className = 'muted';
   bld.textContent = c.building ? `건물품질 ${c.building_score ?? '—'}점 · ${buildingText(c.building)}` : '건물품질: 건축물대장 수집 대기';
+  const nb = document.createElement('div');
+  nb.className = 'muted';
+  nb.textContent = nbhdText(c);
   const wrap = document.createElement('div');
   wrap.className = 'scroll';
   wrap.textContent = '거래 내역 불러오는 중…';
@@ -865,7 +927,7 @@ async function showInfo(c, zoneName) {
   links.appendChild(mailBtn);
   const shareBtn=document.createElement('button'); shareBtn.type='button'; shareBtn.className='mini-btn'; shareBtn.style.marginLeft='6px'; shareBtn.textContent='공유';
   shareBtn.addEventListener('click',()=>shareComplexNative(c,zoneName)); links.appendChild(shareBtn);
-  box.append(title, meta, stat, fair, bld, links, quick, wrap);
+  box.append(title, meta, stat, fair, bld, nb, links, quick, wrap);
   try {
     const [lo, hi] = sizeRange();
     const res = await fetch(SB_URL + '/rest/v1/rpc/complex_trades', {
@@ -909,6 +971,8 @@ function drawList() {
     td(fmtEok(c.last_price) + ' (' + String(c.last_date).slice(2, 7) + ')');
     td(c.drop_pct > 0 ? '-' + c.drop_pct + '%' : '신고가', c.drop_pct >= 10 ? 'sg good' : c.drop_pct <= 0 ? 'sg warn' : '');
     td(c.gap == null ? '자료 부족' : sgn1(c.gap) + ' ' + c.label, c.label === '싸다' ? 'sg good' : c.label === '비싸다' ? 'sg warn' : '');
+    { const e = elemOf(c); td(e ? e.name.replace('초등학교', '초') + ' ' + e.m + 'm' : '—', e && e.m <= 300 ? 'sg good' : ''); }
+    td(workKm(c) == null ? '—' : workKm(c).toFixed(1) + 'km');
     td(c.cnt30 + ' (직전 ' + c.cnt30_prev + ')');
     td(c.building_score == null ? '대기' : c.building_score + '점', c.building_score >= 70 ? 'sg good' : c.building_score != null && c.building_score < 45 ? 'sg warn' : '');
     tr.addEventListener('click', () => focusComplex(c));
@@ -1008,7 +1072,7 @@ async function onChange(reload) {
 
 $('mSize').addEventListener('change', () => onChange(true));
 $('mMonths').addEventListener('change', () => onChange());
-['mReco', 'mColor'].forEach((id) => $(id).addEventListener('change', () => onChange()));
+['mReco', 'mColor', 'mSchool', 'mWork'].forEach((id) => $(id).addEventListener('change', () => onChange()));
 let mapTimer = null;
 ['mMin', 'mMax', 'mBuilt'].forEach((id) => $(id).addEventListener('input', () => { clearTimeout(mapTimer); mapTimer = setTimeout(() => onChange(), 400); }));
 async function runSearch(focus) {
@@ -1029,7 +1093,7 @@ $('mapQ').addEventListener('change', () => runSearch(true));
 $('mapQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(mapTimer); runSearch(true); } });
 $('mapReset').addEventListener('click', () => {
   ['mMin', 'mMax', 'mBuilt', 'mapQ'].forEach((id) => { $(id).value = ''; });
-  $('mReco').value = 'all';
+  $('mReco').value = 'all'; $('mSchool').value = 'all'; $('mWork').value = 'all';
   mapState.q = '';
   mapState.regions.clear();
   onChange();
@@ -1048,6 +1112,7 @@ function loadFailed(e) {
 const firstLoad = Promise.resolve().then(mapLoad).then(() => mapDraw()).catch(loadFailed);
 loadKakao().then(async () => {
   mapState.map = new kakao.maps.Map($('map'), {center: new kakao.maps.LatLng(37.2, 127.07), level: 7});
+  ensureWorkPos();
   mapMsg('');
   await firstLoad;
   if (mapState.data.length) mapDraw();
