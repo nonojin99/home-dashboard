@@ -108,6 +108,9 @@ th.sortable::after{content:attr(data-dir);font-size:9px;margin-left:2px;color:va
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips .tab{font-size:13px;padding:6px 11px}
 #mRes tbody tr{cursor:pointer}
+.wrow{display:grid;grid-template-columns:88px 1fr 34px;gap:8px;align-items:center;margin:4px 0;font-size:13px}
+.wrow input{width:100%}
+.wrow .f{grid-column:1/-1;color:var(--muted);font-size:11px;margin:-2px 0 4px}
 #mRes tbody tr.sel{background:var(--line)}
 #mRes td.l{text-align:left}
 td.up{color:var(--up)}td.dn2{color:var(--down)}
@@ -163,13 +166,18 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
       <label>핀 색 기준<select id="mColor"><option value="drop" selected>신고가 대비 하락률</option><option value="zone">시·구</option></select></label>
     </div>
     </details>
+    <details id="scorePanel" style="margin-top:6px"><summary>내 점수 가중치 <span class="muted" id="wSum"></span></summary>
+      <div class="muted" style="margin:8px 0 4px;font-size:12px">내 점수 = Σ(항목 점수 × 가중치) ÷ Σ(가중치). 자료가 없는 항목은 그 단지에서만 빼고 나머지로 계산합니다. 가중치를 0으로 두면 그 항목은 안 봅니다.</div>
+      <div id="wRows"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label class="muted" style="font-size:13px">내 점수 이상만 <select id="mScoreMin"><option value="0">제한 없음</option><option value="50">50점</option><option value="60">60점</option><option value="70">70점</option><option value="80">80점</option></select></label><button type="button" class="mini-btn" id="wReset">기본값</button></div>
+    </details>
     <div style="margin:8px 0"><b id="mapCount"></b> <button class="tab" id="mapReset" style="margin-left:6px">조건 초기화</button></div>
     <div class="map-legend" id="mapLegend"></div>
     <div class="map-box"><div id="map" style="position:absolute;inset:0"></div><div class="map-msg" id="mapMsg">지도를 불러오는 중</div></div>
     <div class="map-info" id="mapInfo"></div>
     <h2 style="margin-top:18px">결과 목록 <span class="muted" id="mResNote">· 행을 누르면 지도에서 보여줍니다 · 열 제목으로 정렬</span></h2>
     <div class="tw"><table id="mRes">
-      <thead><tr><th class="sortable" data-k="apt" style="text-align:left">단지</th><th class="sortable" data-k="region">지역</th><th class="sortable" data-k="build_year">준공</th><th class="sortable" data-k="last_price">최근 거래가</th><th class="sortable" data-k="drop_pct">신고가 대비</th><th class="sortable" data-k="gap">기대가 대비</th><th class="sortable" data-k="elemM">초등학교</th><th class="sortable" data-k="workKm">회사</th><th class="sortable" data-k="cnt30">30일 거래</th><th class="sortable" data-k="building_score">건물</th></tr></thead>
+      <thead><tr><th class="sortable" data-k="apt" style="text-align:left">단지</th><th class="sortable" data-k="region">지역</th><th class="sortable" data-k="build_year">준공</th><th class="sortable" data-k="last_price">최근 거래가</th><th class="sortable" data-k="drop_pct">신고가 대비</th><th class="sortable" data-k="gap">기대가 대비</th><th class="sortable" data-k="myScore">내 점수</th><th class="sortable" data-k="elemM">초등학교</th><th class="sortable" data-k="workKm">회사</th><th class="sortable" data-k="cnt30">30일 거래</th><th class="sortable" data-k="building_score">건물</th></tr></thead>
       <tbody id="mResRows"></tbody>
     </table></div>
   </section>
@@ -609,7 +617,7 @@ function matchQ(c, q) {
 
 
 // 필터 상태 저장: 다시 열어도 같은 조건으로
-const F_IDS = ['mSize', 'mMonths', 'mMin', 'mMax', 'mBuilt', 'mSchool', 'mWork', 'mReco', 'mColor'];
+const F_IDS = ['mSize', 'mMonths', 'mMin', 'mMax', 'mBuilt', 'mSchool', 'mWork', 'mScoreMin', 'mReco', 'mColor'];
 function saveFilters() {
   try { localStorage.setItem('find', JSON.stringify({f: Object.fromEntries(F_IDS.map((id) => [id, $(id).value])), r: [...mapState.regions], s: mapState.sort})); } catch (e) {}
 }
@@ -782,7 +790,7 @@ function ensureWorkPos() {
     if (st === kakao.maps.services.Status.OK && r.length) {
       workPos = {lat: +r[0].y, lng: +r[0].x};
       try { localStorage.setItem('workPosV1', JSON.stringify(workPos)); } catch (e) {}
-      if (mapState.data.length) { mapState.data.forEach((c) => { c.workKm = workKm(c); }); mapDraw(); }
+      if (mapState.data.length) { mapState.data.forEach((c) => { c.workKm = workKm(c); }); scoreAll(mapState.data); mapDraw(); }
     }
   });
 }
@@ -806,6 +814,7 @@ async function nbhdLoad(data) {
   // 좌표가 공용 캐시에만 있는 단지도 회사 거리를 계산할 수 있게 받아 둔다
   await geoPrefetch(data);
   data.forEach((c) => { const e = elemOf(c); c.elemM = e ? e.m : null; c.workKm = workKm(c); });
+  scoreAll(data);
 }
 function nbhdText(c) {
   const p = [];
@@ -821,6 +830,69 @@ function nbhdText(c) {
   if (w != null) p.push(`${WORK.name} 직선 ${w}km`);
   return p.join(' | ');
 }
+
+// ---- 내 점수: 항목별 0~100점을 정해진 식으로 매기고, 사용자가 고른 가중치로 평균 ----
+const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+const SCORE_ITEMS = [
+  {k: 'price', name: '가격', w: 40, f: '50 − 5 × (최근가의 기대가 대비 %) · 기대가보다 10% 싸면 100, 10% 비싸면 0',
+   fn: (c) => c.gap != null ? clamp(50 - 5 * c.gap) : null},
+  {k: 'building', name: '건물', w: 15, f: '건축물대장 건물품질 점수(세대수·주차·용적률·연식)',
+   fn: (c) => c.building_score != null ? clamp(c.building_score) : null},
+  {k: 'school', name: '초등학교', w: 20, f: '가장 가까운 초등학교 300m 이내 100 → 800m 이상 0 (직선거리)',
+   fn: (c) => { const e = elemOf(c); return e ? clamp(100 * (800 - e.m) / 500) : null; }},
+  {k: 'work', name: '회사 거리', w: 15, f: '화성캠퍼스 직선 5km 이내 100 → 15km 이상 0',
+   fn: (c) => { const w = workKm(c); return w != null ? clamp(100 * (15 - w) / 10) : null; }},
+  {k: 'academy', name: '학원가', w: 5, f: '반경 500m 학원 수 × 1 (100곳 이상 100)',
+   fn: (c) => c.nbhd && c.nbhd.stores ? clamp(c.nbhd.stores['학원']) : null},
+  {k: 'life', name: '생활 편의', w: 5, f: '소아과 2곳 40 + 약국 3곳 30 + 마트·편의점 10곳 30 (반경 500m, 각 상한)',
+   fn: (c) => { const s = c.nbhd && c.nbhd.stores; return s ? clamp(40 * Math.min(1, s['소아과'] / 2) + 30 * Math.min(1, s['약국'] / 3) + 30 * Math.min(1, s['마트·편의점'] / 10)) : null; }},
+];
+let WEIGHTS = Object.fromEntries(SCORE_ITEMS.map((i) => [i.k, i.w]));
+try { Object.assign(WEIGHTS, JSON.parse(localStorage.getItem('scoreWeightsV1') || '{}')); } catch (e) {}
+function scoreOf(c) {
+  let sum = 0, wsum = 0, missing = [];
+  const parts = SCORE_ITEMS.map((i) => {
+    const v = i.fn(c), w = +WEIGHTS[i.k] || 0;
+    if (w && v == null) missing.push(i.name);
+    if (w && v != null) { sum += v * w; wsum += w; }
+    return {name: i.name, v, w};
+  });
+  return {score: wsum ? Math.round(sum / wsum) : null, parts, missing};
+}
+function scoreAll(data) { (data || mapState.data).forEach((c) => { c.myScore = scoreOf(c).score; }); }
+function scoreText(c) {
+  const r = scoreOf(c);
+  if (r.score == null) return '내 점수: 계산할 자료 없음';
+  const tot = r.parts.filter((p) => p.w && p.v != null).reduce((a, p) => a + p.w, 0);
+  return `내 점수 ${r.score}점 = ` + r.parts.filter((p) => p.w && p.v != null).map((p) => `${p.name} ${p.v}×${Math.round(p.w / tot * 100)}%`).join(' + ')
+    + (r.missing.length ? ` (자료 없음: ${r.missing.join(', ')})` : '');
+}
+function drawWeights() {
+  const box = $('wRows'); box.replaceChildren();
+  SCORE_ITEMS.forEach((i) => {
+    const row = document.createElement('div'); row.className = 'wrow';
+    const lab = document.createElement('span'); lab.textContent = i.name;
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0; inp.max = 50; inp.step = 5; inp.value = WEIGHTS[i.k];
+    const val = document.createElement('b'); val.textContent = WEIGHTS[i.k];
+    const f = document.createElement('div'); f.className = 'f'; f.textContent = i.f;
+    inp.addEventListener('input', () => { WEIGHTS[i.k] = +inp.value; val.textContent = inp.value; weightsChanged(); });
+    row.append(lab, inp, val, f); box.appendChild(row);
+  });
+  weightSummary();
+}
+function weightSummary() {
+  const tot = SCORE_ITEMS.reduce((a, i) => a + (+WEIGHTS[i.k] || 0), 0) || 1;
+  $('wSum').textContent = '· ' + SCORE_ITEMS.filter((i) => +WEIGHTS[i.k]).map((i) => `${i.name} ${Math.round(WEIGHTS[i.k] / tot * 100)}%`).join(' · ');
+}
+let wTimer = null;
+function weightsChanged() {
+  weightSummary();
+  try { localStorage.setItem('scoreWeightsV1', JSON.stringify(WEIGHTS)); } catch (e) {}
+  clearTimeout(wTimer);
+  wTimer = setTimeout(() => { scoreAll(); if (+$('mScoreMin').value) mapDraw(); else drawList(); if (mapState.selKey) { const c = mapState.data.find((d) => ckey(d) === mapState.selKey); if (c) showInfo(c, c.region); } }, 250);
+}
+$('wReset').addEventListener('click', () => { SCORE_ITEMS.forEach((i) => { WEIGHTS[i.k] = i.w; }); drawWeights(); weightsChanged(); });
+drawWeights();
 
 async function mapLoad() {
   const [lo, hi] = sizeRange();
@@ -854,7 +926,8 @@ function mapFiltered(ignoreRegion) {
     if (reco === 'near' && !(c.drop_pct <= 3)) return false;
     if (reco === 'down' && !(c.chg_prev != null && c.chg_prev < 0)) return false;
     if (reco === 'hot' && !(c.cnt30 > c.cnt30_prev)) return false;
-    const sch = $('mSchool').value, wk = $('mWork').value;
+    const sch = $('mSchool').value, wk = $('mWork').value, smin = +$('mScoreMin').value;
+    if (smin && !(c.myScore != null && c.myScore >= smin)) return false;
     if (sch !== 'all' && !(elemOf(c) && elemOf(c).m <= +sch)) return false;
     if (wk !== 'all' && !(workKm(c) != null && workKm(c) <= +wk)) return false;
     return matchQ(c, mapState.q);
@@ -898,6 +971,9 @@ async function showInfo(c, zoneName) {
   const nb = document.createElement('div');
   nb.className = 'muted';
   nb.textContent = nbhdText(c);
+  const sc = document.createElement('div');
+  sc.style.fontWeight = '600';
+  sc.textContent = scoreText(c);
   const wrap = document.createElement('div');
   wrap.className = 'scroll';
   wrap.textContent = '거래 내역 불러오는 중…';
@@ -927,7 +1003,7 @@ async function showInfo(c, zoneName) {
   links.appendChild(mailBtn);
   const shareBtn=document.createElement('button'); shareBtn.type='button'; shareBtn.className='mini-btn'; shareBtn.style.marginLeft='6px'; shareBtn.textContent='공유';
   shareBtn.addEventListener('click',()=>shareComplexNative(c,zoneName)); links.appendChild(shareBtn);
-  box.append(title, meta, stat, fair, bld, nb, links, quick, wrap);
+  box.append(title, meta, stat, fair, sc, bld, nb, links, quick, wrap);
   try {
     const [lo, hi] = sizeRange();
     const res = await fetch(SB_URL + '/rest/v1/rpc/complex_trades', {
@@ -971,6 +1047,7 @@ function drawList() {
     td(fmtEok(c.last_price) + ' (' + String(c.last_date).slice(2, 7) + ')');
     td(c.drop_pct > 0 ? '-' + c.drop_pct + '%' : '신고가', c.drop_pct >= 10 ? 'sg good' : c.drop_pct <= 0 ? 'sg warn' : '');
     td(c.gap == null ? '자료 부족' : sgn1(c.gap) + ' ' + c.label, c.label === '싸다' ? 'sg good' : c.label === '비싸다' ? 'sg warn' : '');
+    td(c.myScore == null ? '—' : c.myScore + '점', c.myScore >= 70 ? 'sg good' : c.myScore != null && c.myScore < 45 ? 'sg warn' : '');
     { const e = elemOf(c); td(e ? e.name.replace('초등학교', '초') + ' ' + e.m + 'm' : '—', e && e.m <= 300 ? 'sg good' : ''); }
     td(workKm(c) == null ? '—' : workKm(c).toFixed(1) + 'km');
     td(c.cnt30 + ' (직전 ' + c.cnt30_prev + ')');
@@ -1072,7 +1149,7 @@ async function onChange(reload) {
 
 $('mSize').addEventListener('change', () => onChange(true));
 $('mMonths').addEventListener('change', () => onChange());
-['mReco', 'mColor', 'mSchool', 'mWork'].forEach((id) => $(id).addEventListener('change', () => onChange()));
+['mReco', 'mColor', 'mSchool', 'mWork', 'mScoreMin'].forEach((id) => $(id).addEventListener('change', () => onChange()));
 let mapTimer = null;
 ['mMin', 'mMax', 'mBuilt'].forEach((id) => $(id).addEventListener('input', () => { clearTimeout(mapTimer); mapTimer = setTimeout(() => onChange(), 400); }));
 async function runSearch(focus) {
@@ -1093,7 +1170,7 @@ $('mapQ').addEventListener('change', () => runSearch(true));
 $('mapQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(mapTimer); runSearch(true); } });
 $('mapReset').addEventListener('click', () => {
   ['mMin', 'mMax', 'mBuilt', 'mapQ'].forEach((id) => { $(id).value = ''; });
-  $('mReco').value = 'all'; $('mSchool').value = 'all'; $('mWork').value = 'all';
+  $('mReco').value = 'all'; $('mSchool').value = 'all'; $('mWork').value = 'all'; $('mScoreMin').value = '0';
   mapState.q = '';
   mapState.regions.clear();
   onChange();
