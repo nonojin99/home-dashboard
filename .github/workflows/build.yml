@@ -30,6 +30,13 @@ jobs:
           DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
           TRADE_INGEST_TOKEN: ${{ secrets.TRADE_INGEST_TOKEN }}
         run: python ingest.py
+      - name: API 구조 확인 (커밋 메시지에 [probe]가 있을 때만)
+        if: contains(github.event.head_commit.message, '[probe]')
+        continue-on-error: true
+        env:
+          DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+          SCHOOLINFO_API_KEY: ${{ secrets.SCHOOLINFO_API_KEY }}
+        run: python probe.py
       - name: 금리 캐시 (ECOS가 느릴 때 마지막 값 사용)
         uses: actions/cache@v4
         with:
