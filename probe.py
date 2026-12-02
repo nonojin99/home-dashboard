@@ -32,32 +32,21 @@ dk = os.environ.get("DATA_GO_KR_API_KEY", "")
 sk = os.environ.get("SCHOOLINFO_API_KEY", "")
 print("keys present:", bool(dk), bool(sk))
 
-# 1) 상가(상권)정보: 동탄2 베라체 좌표 반경 500m
-for op in ("storeListInRadius",):
-    st, b = get(f"https://apis.data.go.kr/B553077/api/open/sdsc2/{op}",
-                {"serviceKey": dk, "pageNo": 1, "numOfRows": 5, "radius": 500, "cx": 127.124266, "cy": 37.191449, "type": "json"})
-    show(f"SEMAS {op}", st, b)
-st, b = get("https://apis.data.go.kr/B553077/api/open/sdsc2/largeUpjongList", {"serviceKey": dk, "type": "json"})
-show("SEMAS largeUpjongList", st, b)
-st, b = get("https://apis.data.go.kr/B553077/api/open/sdsc2/middleUpjongList", {"serviceKey": dk, "type": "json"})
-show("SEMAS middleUpjongList", st, b)
-
 # 2) 학교알리미: 학교기본정보(apiType=0) 시도코드 형식 확인
 SI = "https://www.schoolinfo.go.kr/openApi.do"
 ok = None
-for sido in ("41", "J10", "41000", "4100000000"):
-    st, b = get(SI, {"apiKey": sk, "apiType": "0", "sidoCode": sido, "schulKndCode": "02"})
-    d = show(f"SCHOOL apiType=0 sidoCode={sido}", st, b)
+for sido, sgg in (("41", "41590"), ("41", "41597"), ("41", "41117"), ("J10", "41590"), ("41", "590"), ("4100000000", "4159000000"), ("41000", "41590")):
+    st, b = get(SI, {"apiKey": sk, "apiType": "0", "sidoCode": sido, "sggCode": sgg, "schulKndCode": "02"})
+    d = show(f"SCHOOL apiType=0 sido={sido} sgg={sgg}", st, b)
     if isinstance(d, dict) and d.get("list"):
-        ok = (sido, d["list"][0])
+        ok = (sido, sgg, d["list"][0])
         break
 if ok:
-    sido, first = ok
+    sido, sgg, first = ok
     print("\nfirst school full:", json.dumps(first, ensure_ascii=False)[:1500])
-    sgg = first.get("ADRCD_CD", "")[:5] or first.get("SGG_CODE", "")
     # 3) 다른 apiType 코드가 무엇을 주는지 (같은 시군구, 초등)
     for t in range(1, 70):
-        st, b = get(SI, {"apiKey": sk, "apiType": str(t), "sidoCode": sido, "sggCode": first.get("ADRCD_CD", "")[:5] if first.get("ADRCD_CD") else "", "schulKndCode": "02"})
+        st, b = get(SI, {"apiKey": sk, "apiType": str(t), "sidoCode": sido, "sggCode": sgg, "schulKndCode": "02"})
         try:
             d = json.loads(b)
         except Exception:
