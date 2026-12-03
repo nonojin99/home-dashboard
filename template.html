@@ -136,6 +136,17 @@ th.sortable::after{content:attr(data-dir);font-size:9px;margin-left:2px;color:va
 #tabFind{display:flex;flex-direction:column;gap:22px}
 #tabFind[hidden]{display:none}
 #tabFind .tw{overflow-x:auto}
+#timingCard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--panel)}
+#timingCard h2{margin:0 0 4px}
+#timingCard ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+.tv-up{color:#dc2626}.tv-down{color:#16a34a}.tv-flat{color:#d97706}
+.chk{display:grid;grid-template-columns:1fr;gap:4px;margin:6px 0}
+.chk label{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.chk input{margin-top:3px;width:18px;height:18px;flex:0 0 auto}
+.chk h4{margin:8px 0 2px;font-size:12px;color:var(--muted)}
+.note-box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}
+.note-box select,.note-box textarea{font:inherit;font-size:15px;width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)}
+.note-box textarea{min-height:70px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips .tab{font-size:13px;padding:6px 11px}
 #mRes tbody tr{cursor:pointer}
@@ -272,6 +283,7 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
   </section>
 </div>
 <div id="tabDash" hidden>
+  <section id="timingCard" hidden></section>
   <select id="area" aria-label="지역"></select>
 
   <p class="lede" id="lede"></p>
@@ -842,7 +854,7 @@ async function nbhdLoad(data) {
   }
   // 좌표가 공용 캐시에만 있는 단지도 회사 거리를 계산할 수 있게 받아 둔다
   await geoPrefetch(data);
-  data.forEach((c) => { const e = elemOf(c); c.elemM = e ? e.m : null; c.workKm = workKm(c); });
+  data.forEach((c) => { const e = assignedElem(c) || elemOf(c); c.elemM = e ? e.m : null; c.workKm = workKm(c); });
   scoreAll(data);
 }
 function nbhdText(c) {
@@ -867,8 +879,8 @@ const SCORE_ITEMS = [
    fn: (c) => c.gap != null ? clamp(50 - 5 * c.gap) : null},
   {k: 'building', name: '건물', w: 15, f: '건축물대장 건물품질 점수(세대수·주차·용적률·연식)',
    fn: (c) => c.building_score != null ? clamp(c.building_score) : null},
-  {k: 'school', name: '초등학교', w: 20, f: '가장 가까운 초등학교 300m 이내 100 → 800m 이상 0 (직선거리)',
-   fn: (c) => { const e = elemOf(c); return e ? clamp(100 * (800 - e.m) / 500) : null; }},
+  {k: 'school', name: '초등학교', w: 20, f: '배정 초등학교(기록했으면) 또는 가장 가까운 초등학교 300m 이내 100 → 800m 이상 0 (직선거리)',
+   fn: (c) => { const e = assignedElem(c) || elemOf(c); return e ? clamp(100 * (800 - e.m) / 500) : null; }},
   {k: 'work', name: '회사 거리', w: 15, f: '화성캠퍼스 직선 5km 이내 100 → 15km 이상 0',
    fn: (c) => { const w = workKm(c); return w != null ? clamp(100 * (15 - w) / 10) : null; }},
   {k: 'academy', name: '학원가', w: 5, f: '반경 500m 학원 수 × 1 (100곳 이상 100)',
@@ -923,6 +935,118 @@ function weightsChanged() {
 $('wReset').addEventListener('click', () => { SCORE_ITEMS.forEach((i) => { WEIGHTS[i.k] = i.w; }); drawWeights(); weightsChanged(); });
 drawWeights();
 
+// ---- 단지별 개인 기록: 배정 초등학교(학구도 확인) · 임장 체크리스트 ----
+// 이 브라우저에 저장하고, 관심 매물 PIN이 연결돼 있으면 Supabase(buyer_complex_notes)에도 저장해 기기끼리 공유한다.
+const NOTES_LS = 'complexNotesV1';
+let NOTES = {};
+try { NOTES = JSON.parse(localStorage.getItem(NOTES_LS) || '{}'); } catch (e) {}
+const noteKey = (c) => geoKey(c, c.sgg_cd);
+const noteOf = (c) => NOTES[noteKey(c)] || {};
+let notesTimer = {};
+function notesSave(c, part) {
+  const k = noteKey(c);
+  NOTES[k] = NOTES[k] || {};
+  try { localStorage.setItem(NOTES_LS, JSON.stringify(NOTES)); } catch (e) {}
+  if (typeof buyCloud === 'undefined' || !buyCloud) return;
+  clearTimeout(notesTimer[k + part]);
+  notesTimer[k + part] = setTimeout(() => {
+    const v = NOTES[k][part];
+    const body = {p_pin: buyPin, p_key: k, p_assign: null, p_visit: null, p_clear: v ? null : part};
+    if (v) body['p_' + part] = v;
+    buyRpc('buyer_notes_set', body).catch((e) => console.warn('기록 서버 저장 실패', e));
+  }, 600);
+}
+async function notesCloudLoad() {
+  if (typeof buyCloud === 'undefined' || !buyCloud) return;
+  try {
+    const rows = await buyRpc('buyer_notes_list', {p_pin: buyPin});
+    const local = NOTES;
+    NOTES = {};
+    (rows || []).forEach((r) => { NOTES[r.key] = {assign: r.assign || undefined, visit: r.visit || undefined}; });
+    // 서버에 없고 이 브라우저에만 있던 기록은 올린다
+    Object.entries(local).forEach(([k, v]) => {
+      if (!NOTES[k]) { NOTES[k] = v; ['assign', 'visit'].forEach((p) => { if (v[p]) buyRpc('buyer_notes_set', {p_pin: buyPin, p_key: k, ['p_' + p]: v[p]}).catch(() => {}); }); }
+    });
+    try { localStorage.setItem(NOTES_LS, JSON.stringify(NOTES)); } catch (e) {}
+    if (mapState.data.length) { scoreAll(mapState.data); drawList(); }
+  } catch (e) { console.warn('기록 불러오기 실패', e); }
+}
+// 배정 학교가 기록돼 있으면 그 학교 거리를, 아니면 가장 가까운 학교를 쓴다
+function assignedElem(c) {
+  const a = noteOf(c).assign;
+  return a && a.name ? {name: a.name, m: a.m, assigned: true} : null;
+}
+function nearbyElems(c, n) {
+  const p = cPos(c);
+  if (!p || !DATA.schools) return [];
+  return DATA.schools.map((s) => ({name: s.name, m: Math.round(distKm(p, s) * 1000)})).sort((a, b) => a.m - b.m).slice(0, n || 8);
+}
+const VISIT_ITEMS = [
+  ['동·라인', [['dir', '동·향·층 실제 확인 (일조·조망)'], ['noise', '소음: 도로·철도·학교·상가'], ['slope', '단지 경사·동선 (유모차·아이 걸음)']]],
+  ['집 상태', [['leak', '누수·곰팡이 (욕실·베란다·천장 모서리)'], ['window', '창호·결로·단열'], ['water', '수압·배수 (주방·욕실 동시)'], ['remodel', '수리 이력·필요 공사 범위']]],
+  ['단지·주변', [['parking', '저녁 주차 (밤 9시 이후)'], ['common', '엘리베이터·공용부·관리 상태'], ['fee', '관리비 (겨울 기준)'], ['route', '초등학교 통학로 (횡단보도·차량)'], ['conv', '마트·병원·학원 도보 동선']]],
+  ['거래 조건', [['reason', '매도 사유·입주 가능일'], ['registry', '등기부등본: 근저당·압류·가압류'], ['nego', '호가 조정 여지 (최근 실거래 근거 제시)']]],
+];
+const VISIT_TOTAL = VISIT_ITEMS.reduce((a, g) => a + g[1].length, 0);
+const visitDone = (c) => { const v = noteOf(c).visit; return v && v.items ? Object.values(v.items).filter(Boolean).length : 0; };
+
+function notesPanel(c) {
+  const wrap = document.createElement('div');
+  // 배정 초등학교
+  const ab = document.createElement('div'); ab.className = 'note-box';
+  const draw = () => {
+    ab.replaceChildren();
+    const h = document.createElement('b'); h.textContent = '배정 초등학교';
+    const a = assignedElem(c);
+    const st = document.createElement('div');
+    st.textContent = a ? `✓ ${a.name} ${a.m}m (학구도 확인 ${noteOf(c).assign.at || ''})` : '아직 확인 안 함 · 학구도에서 이 단지 주소로 배정 학교를 확인한 뒤 고르세요.';
+    st.className = a ? '' : 'muted'; st.style.fontSize = '13px'; st.style.margin = '4px 0';
+    const link = document.createElement('a'); link.href = 'https://schoolzone.emac.kr/'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = '학구도 안내 서비스 열기 ↗';
+    const addr = document.createElement('div'); addr.className = 'muted'; addr.style.fontSize = '12px'; addr.textContent = `주소: ${DATA.sggNames[c.sgg_cd] || ''} ${c.dong} ${c.jibun}`;
+    const sel = document.createElement('select');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = a ? '— 배정 학교 지우기 —' : '— 배정 학교 고르기 (가까운 순) —'; sel.appendChild(o0);
+    nearbyElems(c, 10).forEach((s) => { const o = document.createElement('option'); o.value = s.name + '|' + s.m; o.textContent = `${s.name} (${s.m}m)`; if (a && a.name === s.name) o.selected = true; sel.appendChild(o); });
+    sel.addEventListener('change', () => {
+      const k = noteKey(c); NOTES[k] = NOTES[k] || {};
+      if (sel.value) { const [name, m] = sel.value.split('|'); NOTES[k].assign = {name, m: +m, at: new Date().toISOString().slice(0, 10)}; }
+      else delete NOTES[k].assign;
+      notesSave(c, 'assign');
+      const e2 = assignedElem(c) || elemOf(c); c.elemM = e2 ? e2.m : null; c.myScore = scoreOf(c).score; drawList(); draw();
+    });
+    ab.append(h, st, addr, sel, link);
+  };
+  draw();
+  // 임장 체크리스트
+  const vd = document.createElement('details'); vd.className = 'note-box';
+  const vs = document.createElement('summary');
+  const sumText = () => { vs.textContent = `임장 체크 ${visitDone(c)}/${VISIT_TOTAL}` + (noteOf(c).visit && noteOf(c).visit.stars ? ` · 만족도 ${'★'.repeat(noteOf(c).visit.stars)}` : ''); };
+  sumText();
+  const body = document.createElement('div'); body.className = 'chk';
+  const k = noteKey(c);
+  const cur = () => { NOTES[k] = NOTES[k] || {}; NOTES[k].visit = NOTES[k].visit || {items: {}, memo: '', stars: 0}; return NOTES[k].visit; };
+  const saveVisit = () => { cur().at = new Date().toISOString().slice(0, 10); notesSave(c, 'visit'); sumText(); drawList(); };
+  VISIT_ITEMS.forEach(([grp, items]) => {
+    const h4 = document.createElement('h4'); h4.textContent = grp; body.appendChild(h4);
+    items.forEach(([id, label]) => {
+      const l = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox';
+      cb.checked = !!(noteOf(c).visit && noteOf(c).visit.items && noteOf(c).visit.items[id]);
+      cb.addEventListener('change', () => { cur().items[id] = cb.checked; saveVisit(); });
+      l.append(cb, label); body.appendChild(l);
+    });
+  });
+  const stars = document.createElement('select');
+  [['0', '만족도 (선택)'], ['1', '★ 별로'], ['2', '★★ 아쉬움'], ['3', '★★★ 보통'], ['4', '★★★★ 좋음'], ['5', '★★★★★ 매우 좋음']].forEach(([v, tx]) => { const o = document.createElement('option'); o.value = v; o.textContent = tx; stars.appendChild(o); });
+  stars.value = String((noteOf(c).visit && noteOf(c).visit.stars) || 0);
+  stars.addEventListener('change', () => { cur().stars = +stars.value; saveVisit(); });
+  const memo = document.createElement('textarea'); memo.placeholder = '임장 메모: 본 동·호수, 중개사 설명, 하자, 협상 포인트…';
+  memo.value = (noteOf(c).visit && noteOf(c).visit.memo) || '';
+  let mt = null; memo.addEventListener('input', () => { clearTimeout(mt); mt = setTimeout(() => { cur().memo = memo.value; saveVisit(); }, 500); });
+  body.append(stars, memo);
+  vd.append(vs, body);
+  wrap.append(ab, vd);
+  return wrap;
+}
+
 async function mapLoad() {
   const [lo, hi] = sizeRange();
   const key = JSON.stringify([lo, hi]);
@@ -957,7 +1081,7 @@ function mapFiltered(ignoreRegion) {
     if (reco === 'hot' && !(c.cnt30 > c.cnt30_prev)) return false;
     const sch = $('mSchool').value, wk = $('mWork').value, smin = +$('mScoreMin').value;
     if (smin && !(c.myScore != null && c.myScore >= smin)) return false;
-    if (sch !== 'all' && !(elemOf(c) && elemOf(c).m <= +sch)) return false;
+    if (sch !== 'all') { const e = assignedElem(c) || elemOf(c); if (!(e && e.m <= +sch)) return false; }
     if (wk !== 'all' && !(workKm(c) != null && workKm(c) <= +wk)) return false;
     return matchQ(c, mapState.q);
   });
@@ -1036,7 +1160,7 @@ async function showInfo(c, zoneName) {
   const trades = document.createElement('details');
   const tsum = document.createElement('summary'); tsum.textContent = '실거래 내역';
   trades.append(tsum, wrap);
-  box.append(title, meta, sc, stat, fair, nb, bld, links, quick, trades);
+  box.append(title, meta, sc, stat, fair, nb, bld, notesPanel(c), links, quick, trades);
   try {
     const [lo, hi] = sizeRange();
     const res = await fetch(SB_URL + '/rest/v1/rpc/complex_trades', {
@@ -1103,8 +1227,8 @@ function drawList() {
     if (c.label === '싸다') gp.className = 'good'; else if (c.label === '비싸다') gp.className = 'warn';
     r2.append(gp, ' · ' + (c.drop_pct > 0 ? `신고가 -${c.drop_pct}%` : '신고가'));
     const r3 = document.createElement('div'); r3.className = 'r3';
-    const e = elemOf(c), w = workKm(c);
-    r3.textContent = [c.dong + ' · ' + c.region, e ? `${e.name.replace('초등학교', '초')} ${e.m}m` : null, w != null ? `회사 ${w}km` : null, c.build_year ? c.build_year + '년' : null].filter(Boolean).join(' · ');
+    const e = assignedElem(c) || elemOf(c), w = workKm(c), vdn = visitDone(c);
+    r3.textContent = [c.dong + ' · ' + c.region, e ? `${e.assigned ? '배정 ✓ ' : ''}${e.name.replace('초등학교', '초')} ${e.m}m` : null, vdn ? `임장 ${vdn}/${VISIT_TOTAL}` : null, w != null ? `회사 ${w}km` : null, c.build_year ? c.build_year + '년' : null].filter(Boolean).join(' · ');
     card.append(r1, r2, r3);
     card.addEventListener('click', () => focusComplex(c));
     box.appendChild(card);
@@ -1422,6 +1546,7 @@ async function buyCloudLoad(pin=buyPin) {
   buyPersist(); buyCloud = true; buyPin = pin;
   try { localStorage.setItem(BUY_PIN_KEY, pin); } catch(e) {}
   $('buyPin').value = pin; buySyncState('Supabase 동기화됨 · '+buyListings.length+'개', true); buyRender();
+  notesCloudLoad();
 }
 async function buyCloudUpsert(x) {
   return buyRpc('buyer_listing_upsert', {p_pin:buyPin,p_id:x.id||null,p_apt:x.apt,p_dong:x.dong||'',p_price:Number(x.price),p_area:Number(x.area)||84,p_floor:x.floor==null?null:Number(x.floor),p_url:x.url||'',p_memo:x.memo||'',p_source:x.source||'manual',p_source_id:x.source_id||null,p_observed_at:new Date().toISOString()});
@@ -1924,6 +2049,17 @@ loadNotes();
   }));
   const S = DATA.summary;
   window.__hasSummary = !!S;
+  if (S && S.timing) {  // 시장 흐름 맨 위: 매수 타이밍 한 줄 판정
+    const T = S.timing, box = document.getElementById('timingCard');
+    const cls = T.score >= 2 ? 'tv-up' : T.score <= -2 ? 'tv-down' : 'tv-flat';
+    const h = document.createElement('h2'); h.innerHTML = '매수 타이밍 · <span class="' + cls + '"></span>';
+    h.querySelector('span').textContent = T.verdict + ' (신호 ' + (T.score > 0 ? '+' : '') + T.score + ')';
+    const p = document.createElement('div'); p.textContent = T.tip;
+    const ul = document.createElement('ul'); T.reasons.forEach((r) => { const li = document.createElement('li'); li.textContent = r; ul.appendChild(li); });
+    const n = document.createElement('div'); n.className = 'muted'; n.style.fontSize = '12px'; n.style.marginTop = '6px';
+    n.textContent = '가격 3개월 변화·거래량·신고가 비율·주담대 금리를 각각 +1/0/−1로 매겨 합산. +2 이상 상승, −2 이하 약세, 그 사이 보합. 매주 갱신되고 월요일 메일에도 들어갑니다.';
+    box.append(h, p, ul, n); box.hidden = false;
+  }
   if (!S) return;
   const td = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.appendChild(c); return c; };
   const sgn = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1) + '%');

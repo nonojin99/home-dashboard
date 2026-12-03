@@ -21,6 +21,15 @@ def fmt(v, suffix="%"):
     return "—" if v is None else f"{v:+.1f}{suffix}"
 
 
+def timing_html(t):
+    if not t:
+        return ""
+    items = "".join(f"<li>{html.escape(r)}</li>" for r in t["reasons"])
+    return (f"<div style='border:1px solid #ddd;border-radius:10px;padding:10px 14px;margin:10px 0'>"
+            f"<b>매수 타이밍: {html.escape(t['verdict'])}</b> (신호 점수 {t['score']:+d})<br>{html.escape(t['tip'])}"
+            f"<ul style='margin:6px 0 0;padding-left:18px;color:#555'>{items}</ul></div>")
+
+
 def build_mail(data, now):
     sm = data["summary"]
     rows, drop_rows, since = sm["rows"], sm["drops"], sm["since"]
@@ -30,6 +39,7 @@ def build_mail(data, now):
     h = [f"<div style='font:14px/1.6 -apple-system,\"Apple SD Gothic Neo\",sans-serif;color:#1d1d1f'>",
          f"<h2 style='margin:0 0 4px'>경기 남부 84㎡ 주간 요약</h2><div style='color:#6e6e73'>{now:%Y-%m-%d} · 지난달 확정 수치 기준</div>",
          f"<p>{html.escape(sm['rateLine'])}</p>",
+         timing_html(sm.get("timing")),
          "<table style='border-collapse:collapse;font-size:13px'><tr>" + "".join(
              f"<th style='{th}text-align:left;color:#6e6e73'>{c}</th>" if i == 0 else f"<th style='{th}color:#6e6e73'>{c}</th>"
              for i, c in enumerate(["지역", "중위가", "전월", "3개월", "거래량", "평균 대비", "전세가율", "신호"]))
@@ -70,7 +80,8 @@ def build_mail(data, now):
     else:
         h.append("<p style='color:#6e6e73'>이번 달에는 조건에 맞는 거래가 없습니다.</p>")
     h.append(f"<p><a href='{SITE}'>대시보드 열기</a></p></div>")
-    text = f"경기 남부 84㎡ 주간 요약 ({now:%Y-%m-%d})\n{sm['rateLine']}\n" + "\n".join(
+    t = sm.get("timing")
+    text = f"경기 남부 84㎡ 주간 요약 ({now:%Y-%m-%d})\n{sm['rateLine']}\n" + (f"매수 타이밍: {t['verdict']} — {t['tip']}\n" if t else "") + "\n".join(
         f"{r['name']}: {r['sale']}억 전월 {fmt(r['mom'])} 3개월 {fmt(r['m3'])} 거래 {r['trades']} → {r['signal']}" for r in rows) + f"\n{SITE}"
     return "".join(h), text
 

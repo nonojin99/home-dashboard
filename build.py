@@ -388,6 +388,11 @@ def main() -> int:
     data = build(key, datetime.now(KST))
     now = datetime.now(KST)
     data["summary"] = summary.make(data, now)
+    try:  # 배정 초등학교 선택 목록 (neighborhood.py가 만든 학교알리미 좌표)
+        data["schools"] = json.loads(Path("schools.json").read_text(encoding="utf-8")) if Path("schools.json").exists() else []
+    except Exception as e:
+        print(f"schools.json 읽기 실패: {e}")
+        data["schools"] = []
     try:  # 매물 사이트 단지명 → 실거래 단지명 (검색·관심 매물 매칭용)
         data["aliases"] = json.loads((Path(__file__).parent / "aliases.json").read_text(encoding="utf-8")).get("aliases", {})
     except Exception as e:

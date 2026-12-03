@@ -141,6 +141,10 @@ def main():
     print(f"좌표가 있는 단지 {len(targets)}곳")
     schools = fetch_schools()
     print(f"학교 {len(schools)}곳 (초 {sum(s['kind']=='초' for s in schools)})")
+    # 페이지의 '배정 초등학교' 선택 목록용 (build.py가 DATA.schools로 싣는다)
+    from pathlib import Path
+    Path("schools.json").write_text(json.dumps([{"name": s["name"], "lat": round(s["lat"], 6), "lng": round(s["lng"], 6)}
+                                                for s in schools if s["kind"] == "초"], ensure_ascii=False), encoding="utf-8")
     cutoff = datetime.now(timezone.utc) - timedelta(days=30)
     stale = [t for t in targets if not t.get("stores_at") or datetime.fromisoformat(t["stores_at"].replace("Z", "+00:00")) < cutoff]
     store_keys = {t["key"] for t in stale[:STORE_PER_RUN]} if DK else set()
