@@ -37,8 +37,8 @@ th{color:var(--muted);font-weight:500}
 details{font-size:13px;color:var(--muted)}
 details p{margin:6px 0}
 .up{color:var(--up)}.down{color:var(--down)}
-.map-box{position:relative;height:440px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
-@media (max-width:480px){.map-box{height:380px}}
+.map-box{position:relative;height:clamp(260px,45vh,440px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+#mapBox[hidden]{display:none}
 .map-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:16px;pointer-events:none;z-index:5}
 .map-msg[hidden]{display:none}
 .map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin:4px 0 6px}
@@ -47,6 +47,37 @@ details p{margin:6px 0}
 .map-info{font-size:13px;margin-top:8px}
 .map-info b{font-size:15px}
 .map-info:empty{display:none}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin:4px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fchips::-webkit-scrollbar{display:none}
+.fchip{flex:0 0 auto;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.fchip.on{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent);font-weight:600}
+.fchip.reset{color:var(--muted)}
+.fbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:12px;border:0;background:transparent;color:var(--muted);padding:6px 11px;cursor:pointer}
+.seg button.on{background:var(--a);color:#fff}
+.sortrow{display:flex;gap:6px;overflow-x:auto;margin:12px 0 2px;scrollbar-width:none}
+.sortrow::-webkit-scrollbar{display:none}
+.sortrow .fchip{font-size:12px;padding:6px 10px}
+.cxcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer;background:var(--panel)}
+.cxcard.sel{border-color:var(--a);box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 30%,transparent)}
+.cxcard .r1{display:flex;align-items:center;gap:6px}
+.cxcard .r1 b{font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cxcard .sc{flex:0 0 auto;font-weight:700;font-size:13px;border-radius:999px;padding:2px 9px;background:var(--line)}
+.cxcard .sc.g{background:#15803d;color:#fff}.cxcard .sc.w{background:#b45309;color:#fff}
+.cxcard .r2{font-size:14px;margin-top:4px}
+.cxcard .r3{font-size:12px;color:var(--muted);margin-top:3px}
+.cxcard .good{color:#16a34a;font-weight:600}.cxcard .warn{color:#d97706;font-weight:600}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70}
+.sheet-bg[hidden]{display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:760px;max-height:78vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);z-index:71;padding:6px 16px 28px;transform:translateY(105%);transition:transform .22s ease;visibility:hidden}
+.sheet.open{transform:none;visibility:visible}
+.sheet-h{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:8px 0;z-index:1}
+.sheet-h::before{content:'';position:absolute;left:50%;top:0;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+#infoSheet .map-info{margin-top:0}
+#infoSheet details summary{cursor:pointer;font-weight:600;margin:10px 0 4px}
+.gb-dock .row.collapsed{display:none}
+.quick-add[hidden]{display:none!important}
 .gb-layer{position:fixed;inset:0;pointer-events:none;z-index:40}
 .gb-layer.off{display:none}
 .gb-note{position:absolute;pointer-events:auto;width:160px;min-height:100px;padding:12px 12px 8px;border-radius:3px;color:#2b2b2b;box-shadow:0 3px 10px rgba(0,0,0,.22);font-size:13px;line-height:1.45;word-break:break-word;white-space:pre-wrap;user-select:none}
@@ -144,43 +175,38 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
     <div class="muted">국토교통부 실거래 신고 기준 · 최근 6개월 · <span id="updated"></span> 갱신</div>
   </header>
 
-  <nav class="tabs"><button class="tab on" data-tab="Find">단지 찾기</button><button class="tab" data-tab="Buy">관심 매물</button><button class="tab" data-tab="Dash">시장 흐름</button><button class="tab" data-tab="Sum">요약·신고가</button></nav>
+  <nav class="tabs"><button class="tab on" data-tab="Find">단지 찾기</button><button class="tab" data-tab="Buy">관심 매물</button><button class="tab" data-tab="Dash">시장 흐름</button></nav>
 <div id="tabFind">
   <section id="mapSec">
-    <h2>단지 찾기 <span class="muted">· 조건에 맞는 단지를 지도와 목록으로</span></h2>
-    <div class="muted">지역 (여러 개 선택 가능 · 아무것도 안 고르면 전체)</div>
-    <div class="chips" id="mChips"></div>
     <div class="sf">
-      <label class="sug-wrap">단지 검색 (이름 일부·동 이름·띄어쓰기 무관)<input id="mapQ" placeholder="예: 아이파크, 포레너스, 영천동, 예당마을" autocomplete="off"><div class="sug" id="mapSug" hidden></div></label>
-    </div>
-    <details id="mapFilters"><summary>조건 필터 <span class="muted" id="mFiltSum"></span></summary>
-    <div class="sf" style="margin-top:8px">
-      <label>전용면적<select id="mSize"><option value="83-86" selected>84㎡ (83~86)</option><option value="55-65">59㎡대 (55~65)</option><option value="72-78">74~76㎡ (72~78)</option><option value="95-105">99~101㎡ (95~105)</option><option value="0-999">전체 면적 (신고가에 평형이 섞임)</option></select></label>
-      <label>최근 거래 시점<select id="mMonths"><option value="1">1개월 이내</option><option value="3" selected>3개월 이내</option><option value="6">6개월 이내</option><option value="12">12개월 이내</option></select></label>
-      <label>가격(억) 이상<input id="mMin" type="number" step="0.1" placeholder="제한 없음"></label>
-      <label>가격(억) 이하<input id="mMax" type="number" step="0.1" placeholder="제한 없음"></label>
-      <label>준공 연도 이후<input id="mBuilt" type="number" step="1" placeholder="제한 없음"></label>
-      <label>초등학교 거리<select id="mSchool"><option value="all">제한 없음</option><option value="300">300m 이내 (초품아급)</option><option value="500">500m 이내 (길 하나 건너)</option><option value="800">800m 이내</option></select></label>
-      <label>회사(화성캠퍼스) 직선거리<select id="mWork"><option value="all">제한 없음</option><option value="5">5km 이내</option><option value="10">10km 이내</option><option value="15">15km 이내</option></select></label>
-      <label>추천 구분<select id="mReco"><option value="all">전체</option><option value="drop10">신고가보다 10% 이상 싼 단지</option><option value="fair">기대가보다 5% 이상 싼 단지</option><option value="near">신고가 근처 (3% 이내)</option><option value="down">직전 거래보다 내린 단지</option><option value="hot">거래 활발 (30일 건수 증가)</option></select></label>
-      <label>핀 색 기준<select id="mColor"><option value="drop" selected>신고가 대비 하락률</option><option value="zone">시·구</option></select></label>
-    </div>
-    </details>
-    <details id="scorePanel" style="margin-top:6px"><summary>내 점수 가중치 <span class="muted" id="wSum"></span></summary>
-      <div class="muted" style="margin:8px 0 4px;font-size:12px">내 점수 = Σ(항목 점수 × 가중치) ÷ Σ(가중치). 자료가 없는 항목은 그 단지에서만 빼고 나머지로 계산합니다. 가중치를 0으로 두면 그 항목은 안 봅니다.</div>
+      <label class="sug-wrap">단지 검색 (이름 일부·동 이름·띄어쓰기 무관)<input id="mapQ" placeholder="예: 아이파크, 포레너스, 영천동, 예당마을" autocomplete="off"><div class="sug" id="mapSug" hidden></div>
+    <div class="fchips" id="fChips"></div>
+    <div class="fbar"><b id="mapCount"></b><span class="seg"><button type="button" id="vMap" class="on">지도</button><button type="button" id="vList">목록만</button></span></div>
+    <div class="map-legend" id="mapLegend"></div>
+    <div class="map-box" id="mapBox"><div id="map" style="position:absolute;inset:0"></div><div class="map-msg" id="mapMsg">지도를 불러오는 중</div></div>
+    <div class="sortrow" id="sortRow"></div>
+    <div class="muted" id="mResNote" style="font-size:12px;margin:2px 0 6px"></div>
+    <div id="mCards"></div>
+    <button type="button" class="mini-btn" id="mMore" hidden style="width:100%;margin-top:8px">더 보기</button>
+    <span id="mFiltSum" hidden></span>
+  </section>
+  <!-- 필터·가중치 입력칸 보관소: 칩을 누르면 해당 칸만 하단 시트로 옮겨 보여준다 -->
+  <div id="sheetStore" hidden>
+    <div data-g="region"><div class="muted" style="font-size:12px">여러 개 선택 가능 · 아무것도 안 고르면 전체</div><div class="chips" id="mChips"></div></div>
+    <div data-g="size" class="sf"><label>전용면적<select id="mSize"><option value="83-86" selected>84㎡ (83~86)</option><option value="55-65">59㎡대 (55~65)</option><option value="72-78">74~76㎡ (72~78)</option><option value="95-105">99~101㎡ (95~105)</option><option value="0-999">전체 면적 (신고가에 평형이 섞임)</option></select></label></div>
+    <div data-g="price" class="sf"><label>가격(억) 이상<input id="mMin" type="number" step="0.1" placeholder="제한 없음"></label><label>가격(억) 이하<input id="mMax" type="number" step="0.1" placeholder="제한 없음"></label></div>
+    <div data-g="school" class="sf"><label>초등학교 거리<select id="mSchool"><option value="all">제한 없음</option><option value="300">300m 이내 (초품아급)</option><option value="500">500m 이내 (길 하나 건너)</option><option value="800">800m 이내</option></select></label></div>
+    <div data-g="work" class="sf"><label>회사(화성캠퍼스) 직선거리<select id="mWork"><option value="all">제한 없음</option><option value="5">5km 이내</option><option value="10">10km 이내</option><option value="15">15km 이내</option></select></label></div>
+    <div data-g="reco" class="sf"><label>추천 구분<select id="mReco"><option value="all">전체</option><option value="drop10">신고가보다 10% 이상 싼 단지</option><option value="fair">기대가보다 5% 이상 싼 단지</option><option value="near">신고가 근처 (3% 이내)</option><option value="down">직전 거래보다 내린 단지</option><option value="hot">거래 활발 (30일 건수 증가)</option></select></label></div>
+    <div data-g="more" class="sf"><label>최근 거래 시점<select id="mMonths"><option value="1">1개월 이내</option><option value="3" selected>3개월 이내</option><option value="6">6개월 이내</option><option value="12">12개월 이내</option></select></label><label>준공 연도 이후<input id="mBuilt" type="number" step="1" placeholder="제한 없음"></label><label>핀 색 기준<select id="mColor"><option value="drop" selected>신고가 대비 하락률</option><option value="zone">시·구</option></select></label></div>
+    <div data-g="weights"><div class="muted" style="margin:8px 0 4px;font-size:12px">내 점수 = Σ(항목 점수 × 가중치) ÷ Σ(가중치). 자료가 없는 항목은 그 단지에서만 빼고 나머지로 계산합니다. 가중치를 0으로 두면 그 항목은 안 봅니다.</div>
       <div id="wRows"></div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label class="muted" style="font-size:13px">내 점수 이상만 <select id="mScoreMin"><option value="0">제한 없음</option><option value="50">50점</option><option value="60">60점</option><option value="70">70점</option><option value="80">80점</option></select></label><button type="button" class="mini-btn" id="wReset">기본값</button></div>
-    </details>
-    <div style="margin:8px 0"><b id="mapCount"></b> <button class="tab" id="mapReset" style="margin-left:6px">조건 초기화</button></div>
-    <div class="map-legend" id="mapLegend"></div>
-    <div class="map-box"><div id="map" style="position:absolute;inset:0"></div><div class="map-msg" id="mapMsg">지도를 불러오는 중</div></div>
-    <div class="map-info" id="mapInfo"></div>
-    <h2 style="margin-top:18px">결과 목록 <span class="muted" id="mResNote">· 행을 누르면 지도에서 보여줍니다 · 열 제목으로 정렬</span></h2>
-    <div class="tw"><table id="mRes">
-      <thead><tr><th class="sortable" data-k="apt" style="text-align:left">단지</th><th class="sortable" data-k="region">지역</th><th class="sortable" data-k="build_year">준공</th><th class="sortable" data-k="last_price">최근 거래가</th><th class="sortable" data-k="drop_pct">신고가 대비</th><th class="sortable" data-k="gap">기대가 대비</th><th class="sortable" data-k="myScore">내 점수</th><th class="sortable" data-k="elemM">초등학교</th><th class="sortable" data-k="workKm">회사</th><th class="sortable" data-k="cnt30">30일 거래</th><th class="sortable" data-k="building_score">건물</th></tr></thead>
-      <tbody id="mResRows"></tbody>
-    </table></div>
-  </section>
+      <span id="wSum" hidden></span></div>
+  </div>
+  <div class="sheet-bg" id="sheetBg" hidden></div>
+  <div class="sheet" id="sheet" aria-hidden="true"><div class="sheet-h"><b id="sheetTitle"></b><span><button type="button" class="mini-btn" id="mapReset">전체 초기화</button> <button type="button" class="mini-btn" id="sheetClose">닫기</button></span></div><div id="sheetBody"></div></div>
+  <div class="sheet" id="infoSheet" aria-hidden="true"><div class="sheet-h"><span></span><button type="button" class="mini-btn" id="infoClose">닫기</button></div><div class="map-info" id="mapInfo"></div></div>
 </div>
 <div id="tabBuy" hidden>
   <section>
@@ -336,11 +362,12 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
 </form>
 <div class="gb-dock">
   <div class="gb-toast" id="gbMsg" role="status"></div>
-  <div class="row">
+  <div class="row collapsed" id="gbRow">
     <button type="button" class="gb-btn" id="gbAdmin">관리</button>
     <button type="button" class="gb-btn" id="gbToggle">메모 숨기기</button>
     <button type="button" class="gb-btn main" id="gbNew">＋ 메모</button>
   </div>
+  <button type="button" class="gb-btn" id="gbDockToggle" title="방명록 메모" onclick="document.getElementById('gbRow').classList.toggle('collapsed')">📝</button>
 </div>
 <script>
 const DATA = /*__DATA__*/null;
@@ -508,7 +535,7 @@ window.addEventListener('resize', () => { if (window.innerWidth !== rw) { rw = w
 
 // ---- 단지 지도 (카카오맵): 주소→좌표 변환은 브라우저에서 그때그때 하고 저장하지 않는다 ----
 const KAKAO_JS_KEY = 'ddc0cd6a35c21ba756408afcf620e1f8';
-const mapState = {map: null, overlays: [], geo: new Map(), token: 0, selected: null, data: [], loadKey: '', q: '', pins: [], regions: new Set(), list: [], sort: {k: 'drop_pct', dir: -1}, selKey: ''};
+const mapState = {map: null, overlays: [], geo: new Map(), token: 0, selected: null, data: [], loadKey: '', q: '', pins: [], regions: new Set(), list: [], sort: {k: 'myScore', dir: -1}, selKey: ''};
 
 // 지역 칩 = 대시보드 지역 그룹(화성 동탄, 수원, …). 그룹에 속한 시·구 코드 전체가 대상이다.
 const CODE_ORDER = [...new Set(DATA.areas.flatMap((a) => a.codes))];
@@ -636,6 +663,7 @@ function drawChips() {
   box.replaceChildren();
   const mk = (label, on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tab' + (on ? ' on' : ''); b.textContent = label; b.addEventListener('click', fn); box.appendChild(b); };
   mk('전체', !mapState.regions.size, () => { mapState.regions.clear(); onChange(); });
+  if (typeof drawFilterChips === 'function' && $('fChips')) setTimeout(drawFilterChips, 0);
   GROUPS.forEach((g) => mk(g, mapState.regions.has(g), () => { mapState.regions.has(g) ? mapState.regions.delete(g) : mapState.regions.add(g); onChange(); }));
 }
 
@@ -649,6 +677,7 @@ function filterSummary() {
   if ($('mWork').value !== 'all') p.push('회사 ' + $('mWork').value + 'km');
   if ($('mReco').value !== 'all') p.push($('mReco').selectedOptions[0].textContent);
   $('mFiltSum').textContent = '· ' + p.join(' · ');
+  drawFilterChips();
 }
 
 function buildingKey(c) { return [c.sgg_cd || '', c.dong || '', c.jibun || '', c.apt || ''].join('|'); }
@@ -889,7 +918,7 @@ function weightsChanged() {
   weightSummary();
   try { localStorage.setItem('scoreWeightsV1', JSON.stringify(WEIGHTS)); } catch (e) {}
   clearTimeout(wTimer);
-  wTimer = setTimeout(() => { scoreAll(); if (+$('mScoreMin').value) mapDraw(); else drawList(); if (mapState.selKey) { const c = mapState.data.find((d) => ckey(d) === mapState.selKey); if (c) showInfo(c, c.region); } }, 250);
+  wTimer = setTimeout(() => { scoreAll(); if (+$('mScoreMin').value) mapDraw(); else drawList(); if (mapState.selKey && $('infoSheet').classList.contains('open')) { const c = mapState.data.find((d) => ckey(d) === mapState.selKey); if (c) showInfo(c, c.region); } drawFilterChips(); }, 250);
 }
 $('wReset').addEventListener('click', () => { SCORE_ITEMS.forEach((i) => { WEIGHTS[i.k] = i.w; }); drawWeights(); weightsChanged(); });
 drawWeights();
@@ -952,6 +981,7 @@ function drawLegend(list) {
 async function showInfo(c, zoneName) {
   const box = $('mapInfo');
   box.replaceChildren();
+  openInfoSheet();
   const title = document.createElement('b');
   title.textContent = c.apt;
   const meta = document.createElement('div');
@@ -1003,7 +1033,10 @@ async function showInfo(c, zoneName) {
   links.appendChild(mailBtn);
   const shareBtn=document.createElement('button'); shareBtn.type='button'; shareBtn.className='mini-btn'; shareBtn.style.marginLeft='6px'; shareBtn.textContent='공유';
   shareBtn.addEventListener('click',()=>shareComplexNative(c,zoneName)); links.appendChild(shareBtn);
-  box.append(title, meta, stat, fair, sc, bld, nb, links, quick, wrap);
+  const trades = document.createElement('details');
+  const tsum = document.createElement('summary'); tsum.textContent = '실거래 내역';
+  trades.append(tsum, wrap);
+  box.append(title, meta, sc, stat, fair, nb, bld, links, quick, trades);
   try {
     const [lo, hi] = sizeRange();
     const res = await fetch(SB_URL + '/rest/v1/rpc/complex_trades', {
@@ -1026,48 +1059,130 @@ async function showInfo(c, zoneName) {
 }
 
 
-// 결과 목록: 조건에 맞는 단지 전체. 행을 누르면 지도가 그 단지로 이동한다.
-const RES_MAX = 300;
+// 결과 목록: 조건에 맞는 단지를 카드로. 정렬 칩으로 순서를 바꾸고, 카드를 누르면 지도 이동 + 상세 시트.
+const SORTS = [
+  ['myScore', -1, '내 점수순'], ['gap', 1, '기대가보다 싼 순'], ['drop_pct', -1, '신고가 대비 하락순'],
+  ['elemM', 1, '초등학교 가까운 순'], ['workKm', 1, '회사 가까운 순'], ['last_price', 1, '가격 낮은 순'], ['last_date', -1, '최근 거래순'],
+];
+let cardLimit = 50;
+function drawSortRow() {
+  const box = $('sortRow'); box.replaceChildren();
+  SORTS.forEach(([k, dir, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (mapState.sort.k === k ? ' on' : ''); b.textContent = label;
+    b.addEventListener('click', () => { mapState.sort = {k, dir}; cardLimit = 50; saveFilters(); drawList(); });
+    box.appendChild(b);
+  });
+  const w = document.createElement('button'); w.type = 'button'; w.className = 'fchip'; w.textContent = '⚙ 내 점수 가중치';
+  w.addEventListener('click', () => openSheet('weights'));
+  box.appendChild(w);
+}
 function drawList() {
+  drawSortRow();
   const {k, dir} = mapState.sort;
   const rows = mapState.list.slice().sort((x, y) => {
     const a = x[k], b = y[k];
     if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1;
-    return (typeof a === 'string' ? a.localeCompare(b, 'ko') : a - b) * dir;
+    return (typeof a === 'string' ? String(a).localeCompare(String(b), 'ko') : a - b) * dir;
   });
-  document.querySelectorAll('#mRes th.sortable').forEach((h) => { h.dataset.dir = h.dataset.k === k ? (dir > 0 ? '▲' : '▼') : ''; });
-  const tb = $('mResRows');
-  tb.replaceChildren();
-  rows.slice(0, RES_MAX).forEach((c) => {
-    const tr = document.createElement('tr');
-    if (ckey(c) === mapState.selKey) tr.className = 'sel';
-    const td = (t, cls) => { const e = document.createElement('td'); e.textContent = t; if (cls) e.className = cls; tr.appendChild(e); return e; };
-    td((c.dong === '석우동' && !c.apt.startsWith('동탄') ? '예당마을 ' : '') + c.apt + ' · ' + c.dong, 'l');
-    td(c.region); td(c.build_year || '—');
-    td(fmtEok(c.last_price) + ' (' + String(c.last_date).slice(2, 7) + ')');
-    td(c.drop_pct > 0 ? '-' + c.drop_pct + '%' : '신고가', c.drop_pct >= 10 ? 'sg good' : c.drop_pct <= 0 ? 'sg warn' : '');
-    td(c.gap == null ? '자료 부족' : sgn1(c.gap) + ' ' + c.label, c.label === '싸다' ? 'sg good' : c.label === '비싸다' ? 'sg warn' : '');
-    td(c.myScore == null ? '—' : c.myScore + '점', c.myScore >= 70 ? 'sg good' : c.myScore != null && c.myScore < 45 ? 'sg warn' : '');
-    { const e = elemOf(c); td(e ? e.name.replace('초등학교', '초') + ' ' + e.m + 'm' : '—', e && e.m <= 300 ? 'sg good' : ''); }
-    td(workKm(c) == null ? '—' : workKm(c).toFixed(1) + 'km');
-    td(c.cnt30 + ' (직전 ' + c.cnt30_prev + ')');
-    td(c.building_score == null ? '대기' : c.building_score + '점', c.building_score >= 70 ? 'sg good' : c.building_score != null && c.building_score < 45 ? 'sg warn' : '');
-    tr.addEventListener('click', () => focusComplex(c));
-    tb.appendChild(tr);
+  const box = $('mCards');
+  box.replaceChildren();
+  rows.slice(0, cardLimit).forEach((c) => {
+    const card = document.createElement('div');
+    card.className = 'cxcard' + (ckey(c) === mapState.selKey ? ' sel' : '');
+    card.dataset.key = ckey(c);
+    const r1 = document.createElement('div'); r1.className = 'r1';
+    const nm = document.createElement('b'); nm.textContent = (c.dong === '석우동' && !c.apt.startsWith('동탄') ? '예당마을 ' : '') + c.apt;
+    const sc = document.createElement('span'); sc.className = 'sc' + (c.myScore >= 70 ? ' g' : c.myScore != null && c.myScore < 45 ? ' w' : '');
+    sc.textContent = c.myScore == null ? '—' : c.myScore + '점';
+    r1.append(nm, sc);
+    const r2 = document.createElement('div'); r2.className = 'r2';
+    const pr = document.createElement('b'); pr.textContent = fmtEok(c.last_price);
+    r2.append(pr, ` (${String(c.last_date).slice(2, 7).replace('-', '.')}) · `);
+    const gp = document.createElement('span');
+    gp.textContent = c.gap == null ? '기대가 자료 부족' : `기대가 ${sgn1(c.gap)}`;
+    if (c.label === '싸다') gp.className = 'good'; else if (c.label === '비싸다') gp.className = 'warn';
+    r2.append(gp, ' · ' + (c.drop_pct > 0 ? `신고가 -${c.drop_pct}%` : '신고가'));
+    const r3 = document.createElement('div'); r3.className = 'r3';
+    const e = elemOf(c), w = workKm(c);
+    r3.textContent = [c.dong + ' · ' + c.region, e ? `${e.name.replace('초등학교', '초')} ${e.m}m` : null, w != null ? `회사 ${w}km` : null, c.build_year ? c.build_year + '년' : null].filter(Boolean).join(' · ');
+    card.append(r1, r2, r3);
+    card.addEventListener('click', () => focusComplex(c));
+    box.appendChild(card);
   });
-  $('mResNote').textContent = rows.length > RES_MAX ? `· ${rows.length}개 중 정렬 기준 상위 ${RES_MAX}개 · 조건을 더 좁혀 보세요` : '· 행을 누르면 지도에서 보여줍니다 · 열 제목으로 정렬';
+  $('mMore').hidden = rows.length <= cardLimit;
+  $('mMore').textContent = `더 보기 (${rows.length - cardLimit}개 남음)`;
+  $('mResNote').textContent = rows.length ? `${SORTS.find((x) => x[0] === k)?.[2] || ''} · 카드를 누르면 지도와 상세 정보` : '';
 }
-document.querySelectorAll('#mRes th.sortable').forEach((h) => h.addEventListener('click', () => {
-  const k = h.dataset.k;
-  mapState.sort = {k, dir: mapState.sort.k === k ? -mapState.sort.dir : (k === 'apt' || k === 'region' ? 1 : -1)};
-  saveFilters();
-  drawList();
-}));
+$('mMore').addEventListener('click', () => { cardLimit += 50; drawList(); });
+
+// ---- 하단 시트: 필터·가중치(보관소에서 칸을 옮겨 옴), 단지 상세 ----
+let sheetGroup = null;
+function closeSheets() {
+  if (sheetGroup) { $('sheetBody').querySelectorAll('[data-g]').forEach((n) => $('sheetStore').appendChild(n)); sheetGroup = null; }
+  $('sheet').classList.remove('open'); $('infoSheet').classList.remove('open'); $('sheetBg').hidden = true;
+}
+const SHEET_TITLES = {region: '지역', size: '전용면적', price: '가격', school: '초등학교 거리', work: '회사(화성캠퍼스) 직선거리', reco: '추천 구분', more: '기타 조건', weights: '내 점수 가중치'};
+function openSheet(g) {
+  closeSheets();
+  const node = $('sheetStore').querySelector(`[data-g="${g}"]`);
+  if (!node) return;
+  sheetGroup = g;
+  $('sheetTitle').textContent = SHEET_TITLES[g] || '';
+  $('sheetBody').appendChild(node);
+  $('sheet').classList.add('open'); $('sheetBg').hidden = false;
+}
+function openInfoSheet() {
+  if (sheetGroup) closeSheets();
+  $('infoSheet').classList.add('open'); $('sheetBg').hidden = false;
+  $('infoSheet').scrollTop = 0;
+}
+$('sheetBg').addEventListener('click', closeSheets);
+$('sheetClose').addEventListener('click', closeSheets);
+$('infoClose').addEventListener('click', closeSheets);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+// 필터 칩: 지금 걸린 조건을 칩 글자로 보여주고, 누르면 그 조건만 시트로 연다
+function drawFilterChips() {
+  const box = $('fChips'); box.replaceChildren();
+  const mn = numVal('mMin'), mx = numVal('mMax'), bt = numVal('mBuilt'), sm = +$('mScoreMin').value;
+  const regs = [...mapState.regions];
+  const chips = [
+    ['region', regs.length ? (regs.length > 2 ? `지역 ${regs.length}곳` : regs.join(', ')) : '지역 전체', regs.length > 0],
+    ['size', $('mSize').selectedOptions[0].textContent.split(' (')[0], $('mSize').value !== '83-86'],
+    ['price', mn != null || mx != null ? `${mn ?? ''}~${mx ?? ''}억` : '가격', mn != null || mx != null],
+    ['school', $('mSchool').value !== 'all' ? `초교 ${$('mSchool').value}m` : '초등학교', $('mSchool').value !== 'all'],
+    ['work', $('mWork').value !== 'all' ? `회사 ${$('mWork').value}km` : '회사 거리', $('mWork').value !== 'all'],
+    ['reco', $('mReco').value !== 'all' ? $('mReco').selectedOptions[0].textContent.replace(' 단지', '') : '추천', $('mReco').value !== 'all'],
+    ['more', `최근 ${$('mMonths').value}개월` + (bt != null ? ` · ${bt}년~` : ''), $('mMonths').value !== '3' || bt != null],
+    ['weights', sm ? `내 점수 ${sm}점↑` : '내 점수', !!sm],
+  ];
+  chips.forEach(([g, label, on]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (on ? ' on' : ''); b.textContent = label + ' ▾';
+    b.addEventListener('click', () => openSheet(g));
+    box.appendChild(b);
+  });
+  if (chips.some((x) => x[2])) {
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'fchip reset'; r.textContent = '초기화';
+    r.addEventListener('click', () => $('mapReset').click());
+    box.appendChild(r);
+  }
+}
+
+// 지도 / 목록만 보기
+function setView(list) {
+  $('mapBox').hidden = list; $('mapLegend').hidden = list;
+  $('vMap').classList.toggle('on', !list); $('vList').classList.toggle('on', list);
+  try { localStorage.setItem('findView', list ? 'list' : 'map'); } catch (e) {}
+  if (!list && mapState.map) setTimeout(() => mapState.map.relayout(), 50);
+}
+$('vMap').addEventListener('click', () => setView(false));
+$('vList').addEventListener('click', () => setView(true));
+try { if (localStorage.getItem('findView') === 'list') setView(true); } catch (e) {}
 
 async function focusComplex(c) {
   mapState.selKey = ckey(c);
   drawList();
-  $('mapSec').scrollIntoView({behavior: 'smooth', block: 'start'});
+  if (!$('mapBox').hidden) $('mapBox').scrollIntoView({behavior: 'smooth', block: 'start'});
   const pin = mapState.pins.find((p) => ckey(p.c) === mapState.selKey);
   if (pin && mapState.map) { mapState.map.setLevel(4); mapState.map.setCenter(pin.latlng); pin.pick(); return; }
   showInfo(c, c.region);
@@ -1115,6 +1230,7 @@ async function mapDraw(focus) {
           el.classList.add('sel');
           mapState.selected = el;
           if (mapState.selKey !== ckey(c)) { mapState.selKey = ckey(c); drawList(); }
+          const card = document.querySelector(`.cxcard[data-key="${CSS.escape(ckey(c))}"]`); if (card) card.scrollIntoView({block: 'nearest'});
           showInfo(c, c.region);
         };
         el.addEventListener('click', pick);
@@ -1801,12 +1917,14 @@ loadNotes();
   const g = (id) => document.getElementById(id);
   document.querySelectorAll('.tabs .tab').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.tabs .tab').forEach((x) => x.classList.toggle('on', x === b));
-    ['Find', 'Buy', 'Dash', 'Sum'].forEach((n) => { g('tab' + n).hidden = b.dataset.tab !== n; });
+    ['Find', 'Buy', 'Dash'].forEach((n) => { g('tab' + n).hidden = b.dataset.tab !== n; });
+    g('tabSum').hidden = b.dataset.tab !== 'Dash' || !window.__hasSummary;  // 요약은 시장 흐름 아래에 이어서 보여준다
     if (b.dataset.tab === 'Find') { try { if (mapState.map) mapState.map.relayout(); } catch (e) {} }
     if (b.dataset.tab === 'Dash') { render(sel.value); rateChart(); }  // 숨겨진 상태에서는 차트 폭을 잴 수 없다
   }));
   const S = DATA.summary;
-  if (!S) { document.querySelector('[data-tab="Sum"]').hidden = true; return; }
+  window.__hasSummary = !!S;
+  if (!S) return;
   const td = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.appendChild(c); return c; };
   const sgn = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1) + '%');
   const SG = {'하락 압력': 'good', '저가 매수세': 'good', '과열 신호': 'bad', '상승 피로': 'warn'};
