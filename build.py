@@ -388,6 +388,11 @@ def main() -> int:
     data = build(key, datetime.now(KST))
     now = datetime.now(KST)
     data["summary"] = summary.make(data, now)
+    try:  # 철도 호재 목록 (rail.json, 수동 관리)
+        data["rail"] = json.loads((Path(__file__).parent / "rail.json").read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"rail.json 읽기 실패: {e}")
+        data["rail"] = {}
     try:  # 배정 초등학교 선택 목록 (neighborhood.py가 만든 학교알리미 좌표)
         data["schools"] = json.loads(Path("schools.json").read_text(encoding="utf-8")) if Path("schools.json").exists() else []
     except Exception as e:

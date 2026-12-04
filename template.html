@@ -885,6 +885,8 @@ const SCORE_ITEMS = [
    fn: (c) => { const w = workKm(c); return w != null ? clamp(100 * (15 - w) / 10) : null; }},
   {k: 'academy', name: '학원가', w: 5, f: '반경 500m 학원 수 × 1 (100곳 이상 100)',
    fn: (c) => c.nbhd && c.nbhd.stores ? clamp(c.nbhd.stores['학원']) : null},
+  {k: 'rail', name: '철도 호재', w: 5, f: '공사 중 신설역 500m 이내 100 → 1.5km 이상 0 (신설역 위치는 대략) · 동탄트램은 정거장 미확정이라 권역이면 40',
+   fn: (c) => { if (!railReady) return null; const {best, area} = railOf(c); const a = best ? clamp(100 * (1500 - best.m) / 1000) : 0; return Math.max(a, area ? 40 : 0); }},
   {k: 'life', name: '생활 편의', w: 5, f: '소아과 2곳 40 + 약국 3곳 30 + 마트·편의점 10곳 30 (반경 500m, 각 상한)',
    fn: (c) => { const s = c.nbhd && c.nbhd.stores; return s ? clamp(40 * Math.min(1, s['소아과'] / 2) + 30 * Math.min(1, s['약국'] / 3) + 30 * Math.min(1, s['마트·편의점'] / 10)) : null; }},
 ];
@@ -1047,6 +1049,43 @@ function notesPanel(c) {
   return wrap;
 }
 
+// ---- 철도 호재 (rail.json): 신설역 위치는 카카오 장소 검색으로 찾고(한 번 찾으면 브라우저에 저장), 단지와 직선거리 ----
+const RAIL_LS = 'railPosV1';
+let railPos = {};
+try { railPos = JSON.parse(localStorage.getItem(RAIL_LS) || '{}'); } catch (e) {}
+let railReady = false;
+async function railLoad() {
+  const R = DATA.rail || {};
+  const qs = [...new Set((R.lines || []).flatMap((l) => l.stations.map((s) => s.q)))].filter((q) => !railPos[q]);
+  if (qs.length && window.kakao && kakao.maps.services) {
+    const places = new kakao.maps.services.Places();
+    for (const q of qs) {
+      await new Promise((res) => places.keywordSearch(q, (r, st) => { if (st === kakao.maps.services.Status.OK && r.length) railPos[q] = [+r[0].y, +r[0].x]; res(); }));
+    }
+    try { localStorage.setItem(RAIL_LS, JSON.stringify(railPos)); } catch (e) {}
+  }
+  railReady = true;
+  if (mapState.data.length) { scoreAll(mapState.data); drawList(); }
+}
+// 가장 가까운 호재 역 (1.5km 이내) + 트램 권역
+function railOf(c) {
+  const R = DATA.rail || {}, p = cPos(c);
+  let best = null;
+  if (p) (R.lines || []).forEach((l) => l.stations.forEach((s) => {
+    const q = railPos[s.q]; if (!q) return;
+    const m = Math.round(distKm(p, {lat: q[0], lng: q[1]}) * 1000);
+    if (m <= 1500 && (!best || m < best.m)) best = {line: l.name, station: s.name, m, status: l.status, open: l.open, approx: !!s.approx};
+  }));
+  const area = (R.areas || []).find((a) => a.codes.includes(c.sgg_cd) || (a.dongs_extra || []).includes(c.dong));
+  return {best, area};
+}
+function railText(c) {
+  const {best, area} = railOf(c), out = [];
+  if (best) out.push(`${best.line} ${best.station} ${best.approx ? '약 ' : ''}${best.m}m (${best.status}, ${best.open})`);
+  if (area) out.push(`${area.name} 권역 (${area.status}, ${area.open})`);
+  return out.length ? '철도 호재: ' + out.join(' · ') : '철도 호재: 1.5km 안 신설 노선 없음';
+}
+
 async function mapLoad() {
   const [lo, hi] = sizeRange();
   const key = JSON.stringify([lo, hi]);
@@ -1124,7 +1163,7 @@ async function showInfo(c, zoneName) {
   bld.textContent = c.building ? `건물품질 ${c.building_score ?? '—'}점 · ${buildingText(c.building)}` : '건물품질: 건축물대장 수집 대기';
   const nb = document.createElement('div');
   nb.className = 'muted';
-  nb.textContent = nbhdText(c);
+  nb.textContent = nbhdText(c) + ' | ' + railText(c);
   const sc = document.createElement('div');
   sc.style.fontWeight = '600';
   sc.textContent = scoreText(c);
@@ -1228,7 +1267,7 @@ function drawList() {
     r2.append(gp, ' · ' + (c.drop_pct > 0 ? `신고가 -${c.drop_pct}%` : '신고가'));
     const r3 = document.createElement('div'); r3.className = 'r3';
     const e = assignedElem(c) || elemOf(c), w = workKm(c), vdn = visitDone(c);
-    r3.textContent = [c.dong + ' · ' + c.region, e ? `${e.assigned ? '배정 ✓ ' : ''}${e.name.replace('초등학교', '초')} ${e.m}m` : null, vdn ? `임장 ${vdn}/${VISIT_TOTAL}` : null, w != null ? `회사 ${w}km` : null, c.build_year ? c.build_year + '년' : null].filter(Boolean).join(' · ');
+    r3.textContent = [c.dong + ' · ' + c.region, e ? `${e.assigned ? '배정 ✓ ' : ''}${e.name.replace('초등학교', '초')} ${e.m}m` : null, vdn ? `임장 ${vdn}/${VISIT_TOTAL}` : null, (() => { const r = railOf(c).best; return r && r.m <= 1000 ? `🚇 ${r.station.replace(/\(.*\)/, '')} ${r.m}m` : null; })(), w != null ? `회사 ${w}km` : null, c.build_year ? c.build_year + '년' : null].filter(Boolean).join(' · ');
     card.append(r1, r2, r3);
     card.addEventListener('click', () => focusComplex(c));
     box.appendChild(card);
@@ -1430,6 +1469,7 @@ const firstLoad = Promise.resolve().then(mapLoad).then(() => mapDraw()).catch(lo
 loadKakao().then(async () => {
   mapState.map = new kakao.maps.Map($('map'), {center: new kakao.maps.LatLng(37.2, 127.07), level: 7});
   ensureWorkPos();
+  railLoad();
   mapMsg('');
   await firstLoad;
   if (mapState.data.length) mapDraw();
