@@ -186,7 +186,7 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
     <div class="muted">국토교통부 실거래 신고 기준 · 최근 6개월 · <span id="updated"></span> 갱신</div>
   </header>
 
-  <nav class="tabs"><button class="tab on" data-tab="Find">단지 찾기</button><button class="tab" data-tab="Buy">관심 매물</button><button class="tab" data-tab="Dash">시장 흐름</button></nav>
+  <nav class="tabs"><button class="tab on" data-tab="Find">단지 찾기</button><button class="tab" data-tab="Buy">관심 매물</button><button class="tab" data-tab="Cheap">싼 거래</button><button class="tab" data-tab="Dash">시장 흐름</button></nav>
 <div id="tabFind">
   <section id="mapSec">
     <div class="sf">
@@ -280,6 +280,28 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
     </div>
     <div class="tw"><table id="buyTable"><thead><tr><th class="l">단지 / 메모</th><th>호가</th><th>최근 실거래</th><th class="buy-table-hide-mobile">6개월 기대가</th><th>기대가 대비</th><th class="buy-table-hide-mobile">신고가 대비</th><th>가격 변화</th><th class="buy-table-hide-mobile">건물품질</th><th>종합 매수점수</th><th>관리</th></tr></thead><tbody id="buyRows"></tbody></table></div>
     <p class="muted" id="buyEmpty">등록한 관심 매물이 없습니다. 단지 찾기에서 단지를 선택한 뒤 ‘관심 매물에 추가’를 눌러도 됩니다.</p>
+  </section>
+</div>
+<div id="tabCheap" hidden>
+  <section>
+    <h2>싼 거래 <span class="muted">· 같은 단지·면적의 최근 90일 평균보다 10% 이상 싸게 신고된 거래</span></h2>
+    <div class="buy-toolbar">
+      <select id="chRegion" aria-label="지역"><option value="">전체 지역</option></select>
+      <button class="buy-filter on" type="button" id="chMine">내 조건 (84㎡ 이하·6~9억·2015년 이후)</button>
+      <button class="buy-filter" type="button" id="chFloor">같은 층 구간끼리 비교</button>
+    </div>
+    <div class="tw"><table><thead><tr><th class="l">단지</th><th>면적</th><th>층</th><th>계약일</th><th>거래가</th><th>비교 평균</th><th>차이</th><th class="buy-table-hide-mobile">비교 건수</th></tr></thead><tbody id="chRows"></tbody></table></div>
+    <p class="muted" id="chNote" style="font-size:12px"></p>
+  </section>
+  <section>
+    <h2>싼 매물 <span class="muted">· 관심 매물 호가를 최근 90일 실거래 평균과 비교</span></h2>
+    <div class="buy-toolbar">
+      <button class="buy-filter on" type="button" id="clCheap">10% 이상 싼 것만</button>
+      <button class="buy-filter" type="button" id="clFloor">같은 층 구간끼리 비교</button>
+      <span class="spacer"></span><button type="button" class="mini-btn" id="clAdd">매물 추가</button>
+    </div>
+    <div class="tw"><table><thead><tr><th class="l">단지</th><th>층</th><th>호가</th><th>90일 평균</th><th>차이</th><th>같은 층 구간 평균</th><th>차이</th><th class="l buy-table-hide-mobile">메모</th></tr></thead><tbody id="clRows"></tbody></table></div>
+    <p class="muted" id="clNote" style="font-size:12px"></p>
   </section>
 </div>
 <div id="tabDash" hidden>
@@ -1726,7 +1748,7 @@ async function watchToggle(c) {
 
 function prefillListing(c) {
   document.querySelectorAll('.tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'Buy'));
-  ['Find','Buy','Dash','Sum'].forEach((n) => { $('tab' + n).hidden = n !== 'Buy'; });
+  ['Find','Buy','Cheap','Dash','Sum'].forEach((n) => { $('tab' + n).hidden = n !== 'Buy'; });
   buyReset(); $('buyApt').value = c.apt; $('buyDong').value = c.dong; $('buyArea').value = Math.round(((sizeRange()[0] + sizeRange()[1]) / 2) * 10) / 10;
   $('buyPrice').value = c.last_price ? (c.last_price / 10000).toFixed(2) : ''; $('buyPrice').focus();
   window.scrollTo({top: 0, behavior: 'smooth'});
@@ -2076,13 +2098,81 @@ $('gbAdmin').addEventListener('click', async () => {
 });
 
 loadNotes();
+
+// ---- 싼 거래·싼 매물 (Supabase cheap_trades / listing_compare, trades.py와 같은 기준) ----
+const cheap = {mine: true, floor: false, lCheap: true, lFloor: false, seq: 0};
+GROUPS.forEach((g) => { const o = document.createElement('option'); o.value = g; o.textContent = g; $('chRegion').appendChild(o); });
+function cheapCell(tr, text, cls) { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text; tr.appendChild(td); return td; }
+const cheapPct = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%');
+async function cheapTrades() {
+  const my = ++cheap.seq, g = $('chRegion').value, body = {p_by_floor: cheap.floor, p_limit: 300};
+  if (g) body.p_sgg = GROUP_CODES[g];
+  if (cheap.mine) Object.assign(body, {p_area_max: 85, p_price_min: 60000, p_price_max: 90000, p_built_from: 2015});
+  const tb = $('chRows'); $('chNote').textContent = '불러오는 중…';
+  try {
+    const rows = await buyRpc('cheap_trades', body);
+    if (my !== cheap.seq) return;
+    tb.replaceChildren();
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      const td = cheapCell(tr, r.apt, 'l'); const sm = document.createElement('div'); sm.className = 'muted'; sm.style.fontSize = '11px';
+      sm.textContent = codeName(r.sgg_cd) + ' ' + r.dong + (r.build_year ? ' · ' + r.build_year + '년' : ''); td.appendChild(sm);
+      cheapCell(tr, Number(r.area).toFixed(1) + '㎡'); cheapCell(tr, (r.floor ?? '—') + (cheap.floor && r.band ? ' ' + r.band.slice(0, 2) : ''));
+      cheapCell(tr, r.deal_date.slice(2)); cheapCell(tr, fmtEok(r.price)); cheapCell(tr, fmtEok(r.avg_price));
+      cheapCell(tr, cheapPct(r.diff_pct), 'down'); cheapCell(tr, r.compare_n + '건', 'buy-table-hide-mobile');
+      tb.appendChild(tr);
+    });
+    const ref = rows[0] ? rows[0].ref_date : '';
+    $('chNote').textContent = (rows.length ? rows.length + '건' + (rows.length >= 300 ? ' (상위 300건만)' : '') : '조건에 맞는 거래 없음') +
+      (ref ? ' · 기준일 ' + ref + '(가장 최근 신고 계약일)부터 90일' : '') +
+      (cheap.floor ? ' · 같은 층 구간(1~3/4~9/10층+)의 다른 거래 2건 이상과 비교' : ' · 평균에 그 거래 자신도 포함') +
+      ' · 국토부 실거래 신고 기준이라 직거래(가족 간 거래 등)도 섞여 있을 수 있어요.';
+  } catch (e) { if (my === cheap.seq) $('chNote').textContent = '불러오지 못했습니다: ' + e.message; }
+}
+async function cheapListings() {
+  const tb = $('clRows'); tb.replaceChildren();
+  if (!buyListings.length) { $('clNote').textContent = '관심 매물이 없습니다. ‘매물 추가’로 호가를 넣으면 여기서 비교합니다.'; return; }
+  $('clNote').textContent = '비교 중…';
+  try {
+    const byId = new Map(buyListings.map((x) => [x.id, x]));
+    const rows = await buyRpc('listing_compare', {p_rows: buyListings.map((x) => ({id: x.id, apt: canonKey(x.apt), dong: x.dong || '', area: Number(x.area) || 84, floor: x.floor == null ? null : Number(x.floor), price: Number(x.price)}))});
+    const isCheap = (r) => cheap.lFloor ? (r.band_n >= 2 && r.band_diff_pct != null && r.band_diff_pct <= -10) : (r.diff_pct != null && r.diff_pct <= -10);
+    const show = cheap.lCheap ? rows.filter(isCheap) : rows;
+    if (cheap.lFloor) show.sort((a, b) => (a.band_diff_pct ?? 999) - (b.band_diff_pct ?? 999));
+    show.forEach((r) => {
+      const x = byId.get(r.id) || {}, tr = document.createElement('tr');
+      const td = cheapCell(tr, x.apt || r.apt, 'l');
+      if (x.url && /^https:\/\//.test(x.url)) { const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' ↗'; td.appendChild(a); }
+      cheapCell(tr, (r.floor ?? '—') + (r.band ? ' ' + r.band.slice(0, 2) : '')); cheapCell(tr, fmtEok(r.price));
+      cheapCell(tr, r.avg_price ? fmtEok(r.avg_price) + ' (' + r.n + ')' : '—'); cheapCell(tr, cheapPct(r.diff_pct), r.diff_pct <= -10 ? 'down' : '');
+      cheapCell(tr, r.band_avg ? fmtEok(r.band_avg) + ' (' + r.band_n + ')' : '—'); cheapCell(tr, cheapPct(r.band_diff_pct), r.band_n >= 2 && r.band_diff_pct <= -10 ? 'down' : '');
+      cheapCell(tr, r.note, 'l buy-table-hide-mobile');
+      tb.appendChild(tr);
+    });
+    const ref = rows[0] ? rows[0].ref_date : '';
+    $('clNote').textContent = (cheap.lCheap ? show.length + '개가 10% 이상 쌈 (전체 ' + rows.length + '개 중)' : '전체 ' + rows.length + '개') +
+      (ref ? ' · 기준일 ' + ref + '부터 90일, 같은 단지·면적(±1.5㎡) 실거래' : '') + ' · 괄호는 비교한 거래 건수. 층 구간은 비교 거래 2건 이상일 때만 판정합니다.' +
+      (buyCloud ? '' : ' · 지금은 이 기기에 저장된 매물만 봅니다(관심 매물 탭에서 PIN 연결 시 서버 목록).');
+  } catch (e) { $('clNote').textContent = '비교하지 못했습니다: ' + e.message; }
+}
+function cheapLoad() { cheapTrades(); cheapListings(); }
+const cheapToggle = (id, key, fn) => $(id).addEventListener('click', () => { cheap[key] = !cheap[key]; $(id).classList.toggle('on', cheap[key]); fn(); });
+cheapToggle('chMine', 'mine', cheapTrades); cheapToggle('chFloor', 'floor', cheapTrades);
+cheapToggle('clCheap', 'lCheap', cheapListings); cheapToggle('clFloor', 'lFloor', cheapListings);
+$('chRegion').addEventListener('change', cheapTrades);
+$('clAdd').addEventListener('click', () => {
+  document.querySelectorAll('.tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'Buy'));
+  ['Find','Buy','Cheap','Dash','Sum'].forEach((n) => { $('tab' + n).hidden = n !== 'Buy'; });
+  buyReset(); $('buyApt').focus(); window.scrollTo({top: 0, behavior: 'smooth'});
+});
 </script>
 <script>
 (function () {
   const g = (id) => document.getElementById(id);
   document.querySelectorAll('.tabs .tab').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.tabs .tab').forEach((x) => x.classList.toggle('on', x === b));
-    ['Find', 'Buy', 'Dash'].forEach((n) => { g('tab' + n).hidden = b.dataset.tab !== n; });
+    ['Find', 'Buy', 'Cheap', 'Dash'].forEach((n) => { g('tab' + n).hidden = b.dataset.tab !== n; });
+    if (b.dataset.tab === 'Cheap') cheapLoad();
     g('tabSum').hidden = b.dataset.tab !== 'Dash' || !window.__hasSummary;  // 요약은 시장 흐름 아래에 이어서 보여준다
     if (b.dataset.tab === 'Find') { try { if (mapState.map) mapState.map.relayout(); } catch (e) {} }
     if (b.dataset.tab === 'Dash') { render(sel.value); rateChart(); }  // 숨겨진 상태에서는 차트 폭을 잴 수 없다
