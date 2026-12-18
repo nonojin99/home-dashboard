@@ -379,6 +379,16 @@ def render(data: dict, template: Path, out: Path) -> None:
     out.write_text(html, encoding="utf-8")
 
 
+def write_widget(data: dict, out: Path) -> None:
+    """안드로이드 위젯용 작은 요약: 시·구 전체 지역의 최근 84㎡ 실거래 + 신고가 대비 싼 거래."""
+    recent = sorted(
+        ({**r, "area": a["name"].replace(" 전체", "")} for a in data["areas"] if not a["dongs"] for r in a["recent"]),
+        key=lambda r: r["date"], reverse=True)[:40]
+    keys = ("apt", "dong", "price", "high", "high_date", "drop_pct", "deal_date")
+    drops = [{k: d.get(k) for k in keys} for d in (data.get("summary") or {}).get("drops") or []]
+    out.write_text(json.dumps({"updated": data["updated"], "recent": recent, "drops": drops}, ensure_ascii=False), encoding="utf-8")
+
+
 def main() -> int:
     key = os.environ.get("DATA_GO_KR_API_KEY", "")
     if not key:
@@ -404,6 +414,7 @@ def main() -> int:
         print(f"aliases.json 읽기 실패: {e}")
         data["aliases"] = {}
     render(data, here / "template.html", here / "site" / "index.html")
+    write_widget(data, here / "site" / "widget.json")
     (here / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")  # 메일 요약용 (배포 안 함)
     print("site/index.html 생성 완료")
     return 0
