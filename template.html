@@ -1589,15 +1589,16 @@ function splitBulk(raw){
 const bulkKey=(x)=>x.source_id||x.url;
 function bulkIsDup(x){const k=bulkKey(x);return !!k&&buyListings.some(v=>(v.source_id&&v.source_id===x.source_id)||(v.url&&v.url===x.url));}
 function bulkAdd(raw){
-  const have=new Set(bulkQueue.map(bulkKey)); let added=0,dup=0;
+  const have=new Set(bulkQueue.map(bulkKey)); let added=0,dup=0,rent=0;
   for(const seg of splitBulk(raw)){
+    if(/(전세|월세)\s*\d/.test(seg)&&!/매매\s*\d/.test(seg)){rent++;continue;} // 관심 매물은 매매만: 전세·월세 줄은 뺀다
     const p=parseListingText(seg); const k=bulkKey(p); if(!k||have.has(k)||bulkIsDup(p)){dup++;continue;}
     have.add(k); added++;
-    if(!p.apt){const first=seg.split('\n').find(l=>!/https?:/.test(l))||'';const c=first.split(/\s*[\/|·]\s*/)[0].trim();if(c.length>=2&&!/(억|만원|㎡|층|매매|전세|월세)/.test(c)&&!/^\d/.test(c))p.apt=c;}
+    if(!p.apt){const first=(seg.split('\n').map(l=>l.replace(/https?:\/\/\S+/g,'').trim()).find(Boolean))||'';const c=first.split(/\s*[\/|·]\s*/)[0].trim();if(c.length>=2&&!/(억|만원|㎡|층|매매|전세|월세)/.test(c)&&!/^\d/.test(c))p.apt=c;}
     const memo=[p.floorBand&&'층: '+p.floorBand,p.direction&&'향: '+p.direction,p.building&&'동: '+p.building].filter(Boolean).join('\n');
     bulkQueue.push({url:p.url,source:p.source,source_id:p.source_id,apt:p.apt||'',dong:p.dong||'',price:p.price||'',area:p.area||84,floor:p.floor??'',memo});
   }
-  bulkPersist(); bulkRender(); return {added,dup};
+  bulkPersist(); bulkRender(); return {added,dup,rent};
 }
 const bulkReady=(r)=>r.apt.trim()&&Number(r.price)>0;
 function bulkRender(){
@@ -1648,8 +1649,8 @@ $('buyBulkClear').addEventListener('click',()=>{if(!confirm('대기 목록 '+bul
 $('buyQuickParse').addEventListener('click',()=>{
   const raw=$('buyQuickText').value;
   if((raw.match(/https?:\/\//g)||[]).length>=2){
-    const {added,dup}=bulkAdd(raw); $('buyQuickText').value=''; $('buyQuickPreview').classList.remove('on');
-    $('buyQuickStatus').textContent='링크 '+added+'건을 일괄 등록 대기 목록에 넣었습니다.'+(dup?' (중복·이미 등록 '+dup+'건 제외)':'')+' 단지명·호가를 채운 뒤 저장하세요.';
+    const {added,dup,rent}=bulkAdd(raw); $('buyQuickText').value=''; $('buyQuickPreview').classList.remove('on');
+    $('buyQuickStatus').textContent='링크 '+added+'건을 일괄 등록 대기 목록에 넣었습니다.'+(dup?' (중복·이미 등록 '+dup+'건 제외)':'')+(rent?' 전세·월세 '+rent+'건은 매매가 아니라서 뺐습니다.':'')+' 비어 있는 칸만 채운 뒤 저장하세요.';
     return;
   }
   const x=parseListingText(raw); applyQuickListing(x); buyMatchHint();
