@@ -42,8 +42,11 @@ details p{margin:6px 0}
 .map-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:16px;pointer-events:none;z-index:5}
 .map-msg[hidden]{display:none}
 .map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin:4px 0 6px}
-.map-pin{font:600 12px/1 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#fff;padding:5px 7px;border-radius:10px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
-.map-pin.sel{outline:3px solid #111;outline-offset:1px}
+.map-pin{position:relative;font:700 12px/1 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#fff;padding:5px 8px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums;transform:translateY(-6px)}
+.map-pin small{font-size:9px;font-weight:600;opacity:.85;margin-left:1px}
+.map-pin:after{content:'';position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid var(--pin,#555);border-bottom:0}
+.map-pin.fav:before{content:'★';position:absolute;top:-8px;right:-7px;font-size:11px;line-height:15px;width:15px;text-align:center;border-radius:50%;background:#fff;color:#f59e0b;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.map-pin.sel{transform:translateY(-6px) scale(1.18);z-index:3;box-shadow:0 0 0 3px #111,0 3px 8px rgba(0,0,0,.35)}
 .map-info{font-size:13px;margin-top:8px}
 .map-info b{font-size:15px}
 .map-info:empty{display:none}
@@ -171,6 +174,19 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
 .buy-hero-main .eyebrow{font-size:12px;color:var(--muted);margin-bottom:4px}.buy-hero-main .headline{font-size:24px;font-weight:750;line-height:1.3}.buy-hero-main .reason{font-size:13px;color:var(--muted);margin-top:8px}
 .buy-hero-side{display:grid;grid-template-columns:1fr;gap:10px}.buy-hero-side .card{display:flex;flex-direction:column;justify-content:center}
 .buy-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.buy-toolbar .spacer{flex:1}.buy-filter{font:inherit;font-size:13px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);cursor:pointer}.buy-filter.on{background:var(--a);border-color:var(--a);color:white}
+.buy-fold{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin:10px 0;padding:0 14px}.buy-fold>summary{cursor:pointer;padding:12px 0;font-weight:650;list-style:none}.buy-fold>summary::-webkit-details-marker{display:none}.buy-fold>summary:after{content:'▾';float:right;color:var(--muted)}.buy-fold[open]>summary:after{content:'▴'}.buy-fold[open]{padding-bottom:12px}.buy-fold .quick-import{margin-top:0;background:var(--bg)}.buy-add>summary{color:var(--a)}
+.buy-warn{border:1px solid color-mix(in srgb,var(--b) 45%,var(--line));background:color-mix(in srgb,var(--b) 8%,var(--bg));border-radius:12px;padding:9px 12px;font-size:13px;margin:8px 0}
+.bcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--panel)}.bcard.nm{border-style:dashed;border-color:color-mix(in srgb,var(--b) 60%,var(--line))}
+.bcard .r1{display:flex;gap:8px;align-items:center}.bcard .r1 b{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bcard .r1 .dg{font-weight:400;color:var(--muted);font-size:13px}
+.bcard .sc{flex:0 0 auto;font-weight:700;font-size:12px;border-radius:999px;padding:3px 9px;background:var(--line);white-space:nowrap}.bcard .sc.g{background:#15803d;color:#fff}.bcard .sc.w{background:#b45309;color:#fff}.bcard .sc.b{background:#b91c1c;color:#fff}
+.ptag-row{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.ptag{display:inline-flex;align-items:baseline;gap:1px;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;padding:3px 11px;border-radius:10px;background:var(--fg);color:var(--bg)}.ptag small{font-size:12px;font-weight:600;opacity:.8}.ptag.g{background:#15803d;color:#fff}.ptag.w{background:#b45309;color:#fff}
+.pchg{font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px}.pchg.dn{color:var(--down);background:color-mix(in srgb,var(--down) 12%,transparent)}.pchg.up{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}.pspec{font-size:12px;color:var(--muted)}
+.pbar{position:relative;height:46px;margin:10px 4px 2px}.pbar .trk{position:absolute;left:0;right:0;top:18px;height:6px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 35%,var(--line)),var(--line) 50%,color-mix(in srgb,var(--up) 35%,var(--line)))}
+.pbar .mk{position:absolute;top:12px;width:2px;height:18px;background:var(--muted);transform:translateX(-1px)}.pbar .mk span{position:absolute;top:21px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap}.pbar .mk.hi span{top:-14px}
+.pbar .me{position:absolute;top:11px;width:20px;height:20px;border-radius:50%;background:var(--a);border:3px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translateX(-10px)}.pbar .me.g{background:#15803d}.pbar .me.w{background:#b45309}
+.bcard .gaps{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:4px}.bcard .gaps b{color:var(--fg)}.bcard .gaps .good{color:var(--down);font-weight:700}.bcard .gaps .bad{color:var(--up);font-weight:700}
+.bcard .memo{font-size:12px;color:var(--muted);margin-top:6px;white-space:pre-line}.bcard .acts{display:flex;gap:6px;margin-top:8px;align-items:center}.bcard .acts a{font-size:13px;color:var(--a);margin-right:auto}
+.bcard .fix{margin-top:8px;padding:9px 10px;border-radius:10px;background:var(--bg);font-size:12px}.bcard .fix input{font:inherit;font-size:14px;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);margin-top:6px}.bcard .fix .match-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .candidate-list{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0 2px}.candidate-card{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:var(--panel)}.candidate-card.good{border-color:color-mix(in srgb,var(--down) 55%,var(--line))}.candidate-card.warn{border-color:color-mix(in srgb,var(--b) 50%,var(--line))}.candidate-top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.candidate-name{font-weight:700}.candidate-badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--bg);white-space:nowrap}.candidate-badge.good{color:var(--down)}.candidate-badge.warn{color:var(--b)}.candidate-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:12px;color:var(--muted)}
 .share-actions{display:flex;gap:7px;flex-wrap:wrap}.share-actions button{font:inherit;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);padding:7px 10px;cursor:pointer}
 @media(max-width:640px){.buy-hero{grid-template-columns:1fr}.buy-hero-side{grid-template-columns:repeat(3,1fr)}.buy-hero-side .card{padding:10px}.buy-hero-side .value{font-size:19px}.buy-table-hide-mobile{display:none}}
@@ -222,13 +238,16 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
 <div id="tabBuy" hidden>
   <section>
     <h2>관심 매물 <span class="muted">· 호가를 기록하고 실거래와 자동 비교</span></h2>
-    <p class="muted">직접 확인한 매물이나 정식으로 제공받은 매물을 등록합니다. Supabase PIN을 연결하면 PC·휴대폰에서 같은 목록과 가격 이력을 공유합니다.</p>
+    <details class="buy-fold" id="buySyncBox"><summary>동기화 · <span id="buySyncSum">로컬 저장 모드</span></summary>
+    <p class="muted">Supabase PIN을 연결하면 PC·휴대폰에서 같은 목록과 가격 이력을 공유합니다.</p>
     <div class="buy-sync">
       <label>Supabase 개인 PIN<input id="buyPin" type="password" inputmode="text" autocomplete="current-password" placeholder="supabase_listings.sql에 설정한 PIN"></label>
       <button type="button" id="buyConnect" class="mini-btn">서버 동기화</button>
       <button type="button" id="buyDisconnect" class="mini-btn" hidden>연결 해제</button>
       <span class="muted" id="buySyncMsg">로컬 저장 모드</span>
     </div>
+    </details>
+    <details class="buy-fold buy-add" id="buyAddBox"><summary>＋ 매물 등록 <span class="muted">붙여넣기 · 일괄 · 직접 입력</span></summary>
     <div class="quick-import">
       <h3>빠른 매물 등록</h3>
       <div class="hint">네이버부동산·호갱노노의 링크 또는 공유된 매물 설명을 붙여넣으면 가능한 항목을 자동으로 채웁니다. 링크만으로 사이트 내부 정보를 강제로 수집하지는 않습니다.</div>
@@ -262,6 +281,7 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
       <div class="buy-actions"><button class="primary" type="submit" id="buySave">매물 저장</button><button type="button" id="buyCancel" hidden>수정 취소</button><button type="button" id="buyExport">백업 JSON</button><label class="mini-btn" style="display:inline-flex;align-items:center">백업 불러오기<input id="buyImport" type="file" accept="application/json" hidden></label></div>
       <div class="buy-note">종합 매수점수는 가격점수 70% + 건물품질 30%로 계산합니다. 건축물대장이 아직 수집되지 않은 단지는 가격점수만 표시합니다. 실제 매수 결정 전에는 동·층·향·수리비·권리관계를 별도로 확인하세요.</div>
     </form>
+    </details>
   </section>
   <section>
     <div class="buy-hero">
@@ -277,14 +297,14 @@ td.up{color:var(--up)}td.dn2{color:var(--down)}
         <div class="card"><div class="label">기대가보다 쌈</div><div class="value" id="buyCheap">0</div><div class="sub">-5% 이하</div></div>
       </div>
     </div>
-    <div class="candidate-list" id="buyTopCandidates"></div>
   </section>
   <section>
     <h2>관심 매물 비교</h2>
     <div class="buy-toolbar">
-      <button class="buy-filter on" type="button" data-buy-filter="all">전체</button><button class="buy-filter" type="button" data-buy-filter="strong">강한 후보</button><button class="buy-filter" type="button" data-buy-filter="cut">가격 인하</button><button class="buy-filter" type="button" data-buy-filter="cheap">기대가보다 쌈</button><span class="spacer"></span><span class="muted" id="buyViewCount"></span>
+      <button class="buy-filter on" type="button" data-buy-filter="all">전체</button><button class="buy-filter" type="button" data-buy-filter="strong">강한 후보</button><button class="buy-filter" type="button" data-buy-filter="cut">가격 인하</button><button class="buy-filter" type="button" data-buy-filter="cheap">기대가보다 쌈</button><button class="buy-filter" type="button" data-buy-filter="nomatch" id="buyNoMatchBtn" hidden>연결 필요</button><span class="spacer"></span><span class="muted" id="buyViewCount"></span>
     </div>
-    <div class="tw"><table id="buyTable"><thead><tr><th class="l">단지 / 메모</th><th>호가</th><th>최근 실거래</th><th class="buy-table-hide-mobile">6개월 기대가</th><th>기대가 대비</th><th class="buy-table-hide-mobile">신고가 대비</th><th>가격 변화</th><th class="buy-table-hide-mobile">건물품질</th><th>종합 매수점수</th><th>관리</th></tr></thead><tbody id="buyRows"></tbody></table></div>
+    <div class="buy-warn" id="buyNoMatchNote" hidden></div>
+    <div id="buyCards"></div>
     <p class="muted" id="buyEmpty">등록한 관심 매물이 없습니다. 단지 찾기에서 단지를 선택한 뒤 ‘관심 매물에 추가’를 눌러도 됩니다.</p>
   </section>
 </div>
@@ -1415,10 +1435,13 @@ async function mapDraw(focus) {
         el.className = 'map-pin';
         el.style.background = byDrop ? dropColor(c.drop_pct) : codeColor(c.sgg_cd);
         el.textContent = (c.last_price / 10000).toFixed(1);
+        const u = document.createElement('small'); u.textContent = '억'; el.appendChild(u);
+        if (findWatch(c)) { el.classList.add('fav'); el.title = c.apt + ' · 관심 단지'; }
+        el.style.setProperty('--pin', el.style.background);
         el.title = c.apt;
         const pick = () => {
-          if (mapState.selected) mapState.selected.classList.remove('sel');
-          el.classList.add('sel');
+          if (mapState.selected) { mapState.selected.classList.remove('sel'); if (mapState.selected._o && mapState.selected._o.setZIndex) mapState.selected._o.setZIndex(0); }
+          el.classList.add('sel'); if (el._o && el._o.setZIndex) el._o.setZIndex(10);
           mapState.selected = el;
           if (mapState.selKey !== ckey(c)) { mapState.selKey = ckey(c); drawList(); }
           const card = document.querySelector(`.cxcard[data-key="${CSS.escape(ckey(c))}"]`); if (card) card.scrollIntoView({block: 'nearest'});
@@ -1427,6 +1450,7 @@ async function mapDraw(focus) {
         el.addEventListener('click', pick);
         const latlng = new kakao.maps.LatLng(pos.lat, pos.lng);
         const o = new kakao.maps.CustomOverlay({position: latlng, content: el, yAnchor: 0.5, clickable: true});
+        el._o = o;
         o.setMap(mapState.map);
         mapState.overlays.push(o);
         mapState.pins.push({c, pick, latlng});
@@ -1602,7 +1626,7 @@ function bulkAdd(raw){
 }
 const bulkReady=(r)=>r.apt.trim()&&Number(r.price)>0;
 function bulkRender(){
-  const box=$('buyBulkRows'); box.replaceChildren(); $('buyBulk').hidden=!bulkQueue.length;
+  const box=$('buyBulkRows'); box.replaceChildren(); $('buyBulk').hidden=!bulkQueue.length; if(bulkQueue.length&&!bulkRender.opened){bulkRender.opened=true;$('buyAddBox').open=true;}
   const ready=bulkQueue.filter(r=>bulkReady(r)&&!bulkIsDup(r)).length, dups=bulkQueue.filter(bulkIsDup).length;
   $('buyBulkTitle').textContent='일괄 등록 대기 '+bulkQueue.length+'건';
   $('buyBulkMsg').textContent='저장 가능 '+ready+'건'+(dups?' · 이미 등록 '+dups+'건':'');
@@ -1675,6 +1699,7 @@ function buyLoad() {
 function buyPersist() { try { localStorage.setItem(BUY_KEY, JSON.stringify(buyListings)); } catch (e) {} }
 function buySyncState(text, ok=false) {
   $('buySyncMsg').textContent = text;
+  $('buySyncSum').textContent = text;
   $('buySyncMsg').style.color = ok ? 'var(--down)' : '';
   $('buyDisconnect').hidden = !buyCloud;
 }
@@ -1803,7 +1828,7 @@ function watchSignals(c) {
   if (!c || !f) return out;
   const g = pctGap(c.last_price, f.fair);
   if (g != null && g <= -5) out.push({k: 'cheap', t: `적정가보다 ${Math.abs(g)}% 싼 거래`, good: true});
-  if (c.chg_prev != null && c.chg_prev <= -3) out.push({k: 'down', t: `직전 거래보다 ${Math.abs(c.chg_prev)}% 하락`, good: true});
+  if (c.chg_prev != null && c.chg_prev <= -3) out.push({k: 'down', t: `직전 거래보다 ${Math.abs(c.chg_prev).toFixed(1)}% 하락`, good: true});
   if (c.cnt30 >= 3 && c.cnt30 >= 2 * Math.max(1, c.cnt30_prev)) out.push({k: 'hot', t: `거래 급증 (30일 ${c.cnt30}건, 직전 ${c.cnt30_prev}건)`});
   if (c.drop_pct != null && c.drop_pct <= 0) out.push({k: 'high', t: '신고가 경신 — 가격 상승 중'});
   return out;
@@ -1869,52 +1894,117 @@ function buyMatchesFilter(x,e){
   if(buyFilter==='cheap') return e.fairGap!=null&&e.fairGap<=-5;
   return true;
 }
-function renderTopCandidates(sorted){
-  const box=$('buyTopCandidates'); box.replaceChildren();
-  sorted.slice(0,3).forEach((x)=>{const e=buyEval(x), d=document.createElement('div');d.className='candidate-card '+(e.score>=80?'good':e.score>=65?'warn':'');const top=document.createElement('div');top.className='candidate-top';const name=document.createElement('div');name.className='candidate-name';name.textContent=x.apt+(x.dong?' · '+x.dong:'');const badge=document.createElement('div');badge.className='candidate-badge '+(e.score>=80?'good':'warn');badge.textContent=`${e.score} · ${e.label}`;top.append(name,badge);const m=document.createElement('div');m.className='candidate-metrics';m.innerHTML=`<span>${x.source==='watch'?'목표가':'호가'} ${(x.price/10000).toFixed(2)}억</span><span>${buyReason(x,e)}</span>`;d.append(top,m);d.addEventListener('click',()=>buyEdit(x.id));box.appendChild(d);});
-}
 function buyRender() {
-  const tb = $('buyRows'); tb.replaceChildren();
-  let cuts = 0, cheap = 0, best = null;
+  const box = $('buyCards'); if (box.contains(document.activeElement)) return; // 단지 연결 입력 중이면 다시 그리지 않음
+  box.replaceChildren();
+  let cuts = 0, cheap = 0, best = null, noMatch = 0;
   // 관심 단지(목표가)는 매물이 아니라서 매수 후보 순위·요약에서 빼고 목록 아래에 둔다
   const isWatch = (x) => x.source === 'watch';
-  const sorted = buyListings.slice().sort((a,b) => (isWatch(a) - isWatch(b)) || (buyEval(b).score - buyEval(a).score));
-  renderTopCandidates(sorted.filter((x) => !isWatch(x)));
-  sorted.filter((x) => !isWatch(x)).forEach((x)=>{const e=buyEval(x),hist=x.history||[],first=hist.length?Number(hist[0].price):x.price,chg=pctGap(x.price,first);if(chg!=null&&chg<0)cuts++;if(e.fairGap!=null&&e.fairGap<=-5)cheap++;if(!best||e.score>best.eval.score)best={x,eval:e};});
-  const visible = sorted.filter((x)=>buyMatchesFilter(x,buyEval(x)));
-  visible.forEach((x) => {
-    const e = buyEval(x), hist = x.history || [], first = hist.length ? Number(hist[0].price) : x.price, chg = pctGap(x.price, first);
-    const tr = document.createElement('tr');
-    const td = (text, cls) => { const d=document.createElement('td'); d.textContent=text; if(cls)d.className=cls; tr.appendChild(d); return d; };
-    const name = td('', 'l');
-    const strong = document.createElement('strong'); strong.textContent = x.apt + (x.dong ? ' · ' + x.dong : ''); name.appendChild(strong);
-    if (x.source === 'watch') { const t=document.createElement('div'); t.className='hist'; t.textContent='관심 단지 · 적정가는 자동 계산 (매물 아님)'; name.appendChild(t); }
-    if (x.memo) { const m=document.createElement('div'); m.className='hist'; m.textContent=x.memo; name.appendChild(m); }
-    if (x.url) { const a=document.createElement('a'); a.href=x.url; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent='매물 링크 ↗'; a.style.display='block'; name.appendChild(a); }
-    td(isWatch(x) ? '관심 단지' : (x.price/10000).toFixed(2)+'억'); const lc=td(e.c ? fmtEok(e.c.last_price) : (buyDataFor(x) ? '단지 매칭 안됨 · 눌러서 연결' : '불러오는 중'), e.c ? '' : 'sg warn'); if(!e.c){lc.style.cursor='pointer';lc.addEventListener('click',()=>buyEdit(x.id));} td(e.c && e.c.med6 ? fmtEok(e.c.med6) : '—','buy-table-hide-mobile');
-    td(e.fairGap==null||isWatch(x)?'—':sgn1(e.fairGap), e.fairGap!=null&&e.fairGap<=-5?'sg good':e.fairGap!=null&&e.fairGap>=5?'sg warn':'');
-    td(e.highGap==null||isWatch(x)?'—':sgn1(e.highGap), (e.highGap!=null&&e.highGap<=-10?'sg good ':'')+'buy-table-hide-mobile');
-    const hc=td(chg==null?'—':sgn1(chg), chg<0?'sg good':chg>0?'sg warn':'');
-    if(hist.length>1){const d=document.createElement('div');d.className='hist';d.textContent=hist.slice(-3).map(h=>String(h.at).slice(0,10)+' '+(Number(h.price)/10000).toFixed(2)+'억').join(' → ');hc.appendChild(d);}
-    const bc=td(e.buildingScore==null?'수집 대기':e.buildingScore+'점', (e.buildingScore>=70?'sg good ':e.buildingScore!=null&&e.buildingScore<45?'sg warn ':'')+'buy-table-hide-mobile');
-    if(e.c && e.c.building){const d=document.createElement('div');d.className='hist';d.textContent=buildingText(e.c.building);bc.appendChild(d);}
-    if (isWatch(x)) {
-      const f = watchFair(e.c), sig = watchSignals(e.c);
-      const cell = td(f ? `적정가 ${fmtEok(f.fair)} · 최근 ${fmtEok(e.c.last_price)} (${sgn1(pctGap(e.c.last_price, f.fair))})` : '관심 단지 · 실거래 대기', 'score ' + (sig.some((v) => v.good) ? 'good' : 'warn'));
-      const d = document.createElement('div'); d.className = 'hist'; d.textContent = (f ? f.basis : '') + (sig.length ? ' · 신호: ' + sig.map((v) => v.t).join(', ') : ' · 특이 신호 없음'); cell.appendChild(d);
-    }
-    else td(e.score+' · '+e.label+' (가격 '+e.priceScore+')','score '+(e.score>=65?'good':e.score<50?'bad':'warn'));
-    const act=td('');
-    const edit=document.createElement('button'); edit.type='button'; edit.className='mini-btn'; edit.textContent='수정'; edit.addEventListener('click',()=>buyEdit(x.id)); act.appendChild(edit);
-    const del=document.createElement('button'); del.type='button'; del.className='mini-btn'; del.textContent='삭제'; del.style.marginLeft='4px'; del.addEventListener('click',()=>buyDelete(x.id)); act.appendChild(del);
-    tb.appendChild(tr);
-  });
-  $('buyCount').textContent = buyListings.length; $('buyCuts').textContent = cuts; $('buyCheap').textContent = cheap;
+  const ev = new Map(buyListings.map((x) => [x, buyEval(x)]));
+  // 실거래 단지와 연결 안 된 매물은 점수를 믿을 수 없어서 순위·요약에서 빼고 따로 표시한다
+  const loaded = (x) => !!buyDataFor(x);
+  const sorted = buyListings.slice().sort((a,b) => (isWatch(a) - isWatch(b)) || (!ev.get(a).c - !ev.get(b).c) || (ev.get(b).score - ev.get(a).score));
+  sorted.filter((x) => !isWatch(x)).forEach((x)=>{const e=ev.get(x);if(!e.c){if(loaded(x))noMatch++;return;}const hist=x.history||[],first=hist.length?Number(hist[0].price):x.price,chg=pctGap(x.price,first);if(chg!=null&&chg<0)cuts++;if(e.fairGap!=null&&e.fairGap<=-5)cheap++;if(!best||e.score>best.eval.score)best={x,eval:e};});
+  const visible = sorted.filter((x)=>buyFilter==='nomatch'?(!ev.get(x).c&&!isWatch(x)):buyMatchesFilter(x,ev.get(x)));
+  visible.forEach((x) => box.appendChild(buyCard(x, ev.get(x))));
+  $('buyNoMatchBtn').hidden = !noMatch && buyFilter !== 'nomatch';
+  $('buyNoMatchNote').hidden = !noMatch;
+  $('buyNoMatchNote').textContent = `⚠ ${noMatch}건은 실거래 단지와 연결되지 않아 비교·점수에서 빠졌습니다. 점선 카드에서 실거래 단지를 골라 주세요.`;
+  $('buyCount').textContent = buyListings.filter((x) => !isWatch(x)).length; $('buyCuts').textContent = cuts; $('buyCheap').textContent = cheap;
   $('buyViewCount').textContent = visible.length+'개 표시';
   $('buyHeroTitle').textContent = best ? `${best.x.apt} · ${best.eval.score}점 ${best.eval.label}` : '관심 매물을 등록해 보세요';
   $('buyHeroReason').textContent = best ? `호가 ${(best.x.price/10000).toFixed(2)}억 · ${buyReason(best.x,best.eval)}` : '실거래·6개월 기대가·신고가·건물품질을 함께 비교해 가장 유리한 후보를 먼저 보여줍니다.';
   $('buyEmpty').hidden = !!buyListings.length;
   if (typeof bulkRender === "function" && !$("buyBulkRows").contains(document.activeElement)) bulkRender();
+}
+// 호가가 기대가·최근 실거래·신고가 사이 어디쯤인지 막대로 보여준다
+function priceBar(x, e) {
+  const c = e.c, p = Number(x.price);
+  const pts = [['기대가', c.med6], ['실거래', c.last_price], ['신고가', c.high]].filter(([, v]) => v);
+  const all = [p, ...pts.map(([, v]) => v)], lo = Math.min(...all), hi = Math.max(...all), span = Math.max(hi - lo, 1), pad = span * 0.12;
+  const pos = (v) => ((v - lo + pad) / (span + 2 * pad) * 100).toFixed(1) + '%';
+  const bar = document.createElement('div'); bar.className = 'pbar';
+  bar.innerHTML = '<div class="trk"></div>';
+  // 값이 거의 같은 표시는 하나로 합쳐 글자가 겹치지 않게 한다
+  const grp = [];
+  pts.sort((a, b) => a[1] - b[1]).forEach(([n, v]) => { const g = grp[grp.length - 1]; if (g && (v - g[1]) / (span + 2 * pad) < 0.12) { g[0] += '·' + n; g[2] = v; } else grp.push([n, v, v]); });
+  grp.forEach(([n, v, v2], i) => {
+    const m = document.createElement('div'); m.className = 'mk' + (i % 2 ? ' hi' : ''); m.style.left = pos(v);
+    const s = document.createElement('span'); s.textContent = n + ' ' + (v / 10000).toFixed(2) + (v2 !== v ? '~' + (v2 / 10000).toFixed(2) : '');
+    const at = parseFloat(pos(v)); if (at < 18) { s.style.left = '0'; s.style.transform = 'none'; } else if (at > 82) { s.style.left = 'auto'; s.style.right = '0'; s.style.transform = 'none'; }
+    m.appendChild(s); bar.appendChild(m);
+  });
+  const me = document.createElement('div'); me.className = 'me ' + (e.fairGap != null && e.fairGap <= -3 ? 'g' : e.fairGap != null && e.fairGap >= 3 ? 'w' : ''); me.style.left = pos(p); me.title = '이 매물 호가';
+  bar.appendChild(me);
+  return bar;
+}
+function buyCard(x, e) {
+  const isW = x.source === 'watch', c = e.c, el = (tag, cls, text) => { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; };
+  const card = el('div', 'bcard' + (!c && !isW && buyDataFor(x) ? ' nm' : ''));
+  const r1 = el('div', 'r1'), nm = el('b', '', x.apt); if (x.dong) nm.appendChild(el('span', 'dg', ' · ' + x.dong));
+  r1.appendChild(nm);
+  if (isW) r1.appendChild(el('span', 'sc', '관심 단지'));
+  else if (c) r1.appendChild(el('span', 'sc ' + (e.score >= 65 ? 'g' : e.score >= 50 ? 'w' : 'b'), e.score + '점 · ' + e.label));
+  card.appendChild(r1);
+  const hist = x.history || [], first = hist.length ? Number(hist[0].price) : Number(x.price), chg = pctGap(x.price, first);
+  const row = el('div', 'ptag-row');
+  if (isW) {
+    const f = watchFair(c);
+    row.appendChild(el('span', 'pspec', f ? `적정가 ${fmtEok(f.fair)} · 최근 ${fmtEok(c.last_price)} · ${f.basis}` : '실거래 대기'));
+  } else {
+    const tag = el('span', 'ptag ' + (e.fairGap != null && e.fairGap <= -3 ? 'g' : e.fairGap != null && e.fairGap >= 3 ? 'w' : ''));
+    tag.append((x.price / 10000).toFixed(2)); tag.appendChild(el('small', '', '억')); row.appendChild(tag);
+    if (chg != null && chg !== 0) row.appendChild(el('span', 'pchg ' + (chg < 0 ? 'dn' : 'up'), (chg < 0 ? '▼ ' : '▲ ') + Math.abs(chg).toFixed(1) + '% 최초가 대비'));
+    row.appendChild(el('span', 'pspec', [x.area ? Number(x.area).toFixed(1).replace(/\.0$/, '') + '㎡' : '', x.floor != null && x.floor !== '' ? x.floor + '층' : ''].filter(Boolean).join(' · ')));
+  }
+  card.appendChild(row);
+  if (c && !isW) {
+    card.appendChild(priceBar(x, e));
+    const g = el('div', 'gaps');
+    const gp = (label, v, goodAt) => { const s = el('span', '', label + ' '); const b = el('b', v == null ? '' : v <= goodAt ? 'good' : v >= 5 ? 'bad' : '', sgn1(v)); s.appendChild(b); return s; };
+    if (e.fairGap != null) g.appendChild(gp('기대가 대비', e.fairGap, -5));
+    if (e.lastGap != null) g.appendChild(gp('실거래 대비', e.lastGap, -5));
+    if (e.highGap != null) g.appendChild(gp('신고가 대비', e.highGap, -10));
+    g.appendChild(el('span', '', e.buildingScore == null ? '건물 수집 대기' : '건물 ' + e.buildingScore + '점'));
+    card.appendChild(g);
+  } else if (isW && c) {
+    const sig = watchSignals(c); card.appendChild(el('div', 'gaps', sig.length ? '신호: ' + sig.map((v) => v.t).join(', ') : '특이 신호 없음'));
+  } else if (!c && !buyDataFor(x)) card.appendChild(el('div', 'gaps', '실거래 단지와 맞춰 보는 중…'));
+  else if (!c) card.appendChild(buyFixBox(x));
+  const memo = [x.memo, hist.length > 1 ? '가격 이력: ' + hist.slice(-3).map(h => String(h.at).slice(5, 10) + ' ' + (Number(h.price) / 10000).toFixed(2)).join(' → ') : ''].filter(Boolean).join('\n');
+  if (memo) card.appendChild(el('div', 'memo', memo));
+  const acts = el('div', 'acts');
+  if (x.url) { const a = el('a', '', '매물 보기 ↗'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; acts.appendChild(a); } else acts.appendChild(el('span', '', '')).style.marginRight = 'auto';
+  const b1 = el('button', 'mini-btn', '수정'); b1.type = 'button'; b1.addEventListener('click', () => buyEdit(x.id));
+  const b2 = el('button', 'mini-btn', '삭제'); b2.type = 'button'; b2.addEventListener('click', () => buyDelete(x.id));
+  acts.append(b1, b2); card.appendChild(acts);
+  return card;
+}
+// 연결 안 된 매물: 그 자리에서 실거래 단지를 골라 매물의 단지명·동을 바꿔 저장 (원래 이름은 메모와 별칭으로 남김)
+function buyFixBox(x) {
+  const box = document.createElement('div'); box.className = 'fix sug-wrap';
+  box.append(`'${x.apt}'은(는) 실거래 DB에 없는 이름입니다. 같은 단지를 고르면 비교와 점수가 붙습니다.`);
+  const data = buyDataFor(x) || [];
+  let cands = x.dong ? data.filter((d) => d.dong === x.dong) : [];
+  if (!cands.length) { const k = nameKey(x.apt); cands = data.filter((d) => [...new Set(k)].filter((ch) => d.nkey.includes(ch)).length >= Math.min(3, k.length)); }
+  cands = cands.sort((a, b) => Math.abs((a.last_price || 0) - x.price) - Math.abs((b.last_price || 0) - x.price)).slice(0, 6);
+  const chips = document.createElement('div'); chips.className = 'match-chips';
+  cands.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mini-btn'; b.textContent = `${d.apt} · ${d.dong} · ${fmtEok(d.last_price)}`; b.addEventListener('click', () => buyLink(x, d)); chips.appendChild(b); });
+  const inp = document.createElement('input'); inp.placeholder = '실거래 단지 이름 검색 (예: 벽산)'; inp.autocomplete = 'off';
+  const sug = document.createElement('div'); sug.className = 'sug'; sug.hidden = true;
+  attachSuggest(inp, sug, () => buyDataFor(x) || mapState.data, (d) => buyLink(x, d));
+  if (cands.length) box.appendChild(chips);
+  box.append(inp, sug);
+  return box;
+}
+async function buyLink(x, d) {
+  addAlias(x.apt, d.apt);
+  const memo = (x.memo || '').includes('매물명: ' + x.apt) ? x.memo : [x.memo, '매물명: ' + x.apt].filter(Boolean).join('\n');
+  const upd = {...x, apt: d.apt, dong: d.dong, memo};
+  try {
+    if (buyCloud) { await buyCloudUpsert(upd); document.activeElement && document.activeElement.blur(); await buyCloudLoad(); }
+    else { Object.assign(x, {apt: d.apt, dong: d.dong, memo}); buyPersist(); document.activeElement && document.activeElement.blur(); buyRender(); }
+  } catch (e) { alert('연결 저장 실패: ' + e.message); }
 }
 // 단지명이 실거래 DB와 안 맞을 때: 같은 동(또는 이름이 비슷한) 단지를 보여주고 고르면 이 브라우저에 별칭으로 기억한다
 function buyMatchHint() {
@@ -1957,7 +2047,7 @@ let buyHintTimer = null;
 function buyEdit(id) {
   const x=buyListings.find(v=>v.id===id); if(!x)return;
   $('buyId').value=x.id; setTimeout(buyMatchHint,0); $('buyApt').value=x.apt||''; $('buyDong').value=x.dong||''; $('buyPrice').value=(x.price/10000).toFixed(2); $('buyArea').value=x.area||84; $('buyFloor').value=x.floor??''; $('buyUrl').value=x.url||''; $('buyMemo').value=x.memo||''; $('buyForm').dataset.source=x.source||'manual'; $('buyForm').dataset.sourceId=x.source_id||'';
-  $('buyCancel').hidden=false; $('buySave').textContent='수정 저장'; $('buyApt').focus(); window.scrollTo({top:0,behavior:'smooth'});
+  $('buyAddBox').open=true; $('buyCancel').hidden=false; $('buySave').textContent='수정 저장'; $('buyForm').scrollIntoView({behavior:'smooth',block:'start'}); $('buyApt').focus({preventScroll:true});
 }
 async function buyDelete(id) {
   if(!confirm('이 관심 매물을 삭제할까요? 가격 이력도 함께 삭제됩니다.'))return;
