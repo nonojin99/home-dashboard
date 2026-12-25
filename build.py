@@ -35,6 +35,9 @@ AREA_MIN, AREA_MAX = 83.0, 86.0  # 전용 84㎡ 범위
 RECENT_COUNT = 15
 MAP_MONTHS = 3  # 지도에 올릴 84㎡ 거래 기간(이번 달 포함)
 MAP_TRADES = 5  # 단지별로 보여줄 최근 거래 수
+WIDGET_DAYS = 30  # 위젯에 올릴 거래 기간
+WIDGET_MIN, WIDGET_MAX = 30000, 150000  # 위젯에 올릴 가격 범위(만원)
+WIDGET_LIMIT = 500
 
 # (지역 키, 이름, 법정동코드 5자리(두 구에 걸치면 튜플), 포함할 동 목록 또는 None=전체, 선택 목록 묶음)
 AREAS = [
@@ -259,6 +262,30 @@ def complexes(trades: dict[str, list[dict]], yms: list[str]) -> list[dict]:
     return out
 
 
+def widget_deals(trades: dict[str, dict[str, list[dict]]], now: datetime) -> list[list]:
+    """최근 84㎡ 거래마다 같은 단지 84㎡의 최근 6개월 평균가(그 거래는 제외)를 붙인다. 비교 거래 2건 미만은 뺀다.
+
+    한 줄 = [단지, 동, 층, 거래가(만원), 평균가(만원), 비교 건수, 계약일]
+    """
+    since = (now - timedelta(days=WIDGET_DAYS)).strftime("%Y-%m-%d")
+    groups: dict[tuple, list[dict]] = {}
+    for code, by_ym in trades.items():
+        for rows in by_ym.values():
+            for r in rows:
+                if is84(r):
+                    groups.setdefault((code, r["dong"], r["jibun"], r["apt"]), []).append(r)
+    out = []
+    for rows in groups.values():
+        n = len(rows) - 1
+        if n < 2:
+            continue
+        total = sum(r["price"] for r in rows)
+        out += [[r["apt"], r["dong"], r["floor"], r["price"], round((total - r["price"]) / n), n, r["date"]]
+                for r in rows if r["date"] >= since and WIDGET_MIN <= r["price"] <= WIDGET_MAX]
+    out.sort(key=lambda d: (d[6], d[3]), reverse=True)
+    return out[:WIDGET_LIMIT]
+
+
 def merge(by_code: dict[str, dict[str, list[dict]]], codes, yms: list[str]) -> dict[str, list[dict]]:
     """여러 구의 월별 거래를 합친다."""
     return {ym: [r for c in codes for r in by_code[c][ym]] for ym in yms}
@@ -369,6 +396,7 @@ def build(key: str, now: datetime) -> dict:
         "sggNames": SGG_NAMES,
         "rates": rates_with_cache(os.environ.get("ECOS_API_KEY", ""), now),
         "complexes": {code: complexes(trades[code], yms) for code in codes},
+        "widgetDeals": widget_deals(trades, now),
     }
 
 
@@ -379,14 +407,14 @@ def render(data: dict, template: Path, out: Path) -> None:
     out.write_text(html, encoding="utf-8")
 
 
-def write_widget(data: dict, out: Path) -> None:
-    """안드로이드 위젯용 작은 요약: 시·구 전체 지역의 최근 84㎡ 실거래 + 신고가 대비 싼 거래."""
+def write_widget(data: dict, deals: list[list], out: Path) -> None:
+    """안드로이드 위젯용 작은 요약: 시·구 전체 지역의 최근 84㎡ 실거래 + 신고가 대비 싼 거래 + 6개월 평균 대비 거래."""
     recent = sorted(
         ({**r, "area": a["name"].replace(" 전체", "")} for a in data["areas"] if not a["dongs"] for r in a["recent"]),
         key=lambda r: r["date"], reverse=True)[:40]
     keys = ("apt", "dong", "price", "high", "high_date", "drop_pct", "deal_date")
     drops = [{k: d.get(k) for k in keys} for d in (data.get("summary") or {}).get("drops") or []]
-    out.write_text(json.dumps({"updated": data["updated"], "recent": recent, "drops": drops}, ensure_ascii=False), encoding="utf-8")
+    out.write_text(json.dumps({"updated": data["updated"], "recent": recent, "drops": drops, "deals": deals}, ensure_ascii=False), encoding="utf-8")
 
 
 def main() -> int:
@@ -397,6 +425,7 @@ def main() -> int:
     here = Path(__file__).parent
     data = build(key, datetime.now(KST))
     now = datetime.now(KST)
+    deals = data.pop("widgetDeals")  # 위젯 파일에만 쓴다 (페이지에는 넣지 않음)
     data["summary"] = summary.make(data, now)
     try:  # 철도 호재 목록 (rail.json, 수동 관리)
         data["rail"] = json.loads((Path(__file__).parent / "rail.json").read_text(encoding="utf-8"))
@@ -414,7 +443,7 @@ def main() -> int:
         print(f"aliases.json 읽기 실패: {e}")
         data["aliases"] = {}
     render(data, here / "template.html", here / "site" / "index.html")
-    write_widget(data, here / "site" / "widget.json")
+    write_widget(data, deals, here / "site" / "widget.json")
     (here / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")  # 메일 요약용 (배포 안 함)
     print("site/index.html 생성 완료")
     return 0
