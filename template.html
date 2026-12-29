@@ -1591,11 +1591,12 @@ function applyQuickListing(x){
   if(x.floor!=null&&x.floor!=='')$('buyFloor').value=x.floor;
   if(x.url)$('buyUrl').value=x.url;
   const extras=[]; if(x.floorBand)extras.push('층: '+x.floorBand); if(x.direction)extras.push('향: '+x.direction); if(x.building)extras.push('동: '+x.building);
+  const rentM=(x.raw||'').match(/(전세|월세)\s*\d[\d억,\s만원]*/); if(rentM&&!/매매\s*\d/.test(x.raw||''))extras.unshift(rentM[0].trim());
   if(extras.length){const old=$('buyMemo').value.trim();$('buyMemo').value=[old,...extras].filter(Boolean).join('\n');}
   $('buyForm').dataset.source=x.source||'manual'; $('buyForm').dataset.sourceId=x.source_id||'';
   const fields=[x.apt&&'단지',x.dong&&'동',x.price&&'가격',x.area&&'면적',(x.floor!=null||x.floorBand)&&'층',x.direction&&'향',x.url&&'링크'].filter(Boolean);
   $('buyQuickPreview').classList.add('on');
-  $('buyQuickPreview').textContent=(fields.length?fields.join(' · ')+' 자동 입력':'자동 입력할 값을 충분히 찾지 못함')+'했습니다. 저장 전 확인하세요.';
+  $('buyQuickPreview').textContent=(fields.length?fields.join(' · ')+' 자동 입력':'자동 입력할 값을 충분히 찾지 못함')+'했습니다. 저장 전 확인하세요.'+(rentM&&!/매매\s*\d/.test(x.raw||'')?' 전세·월세 매물로 보여서 매수 점수·알림에서는 빠집니다.':'');
 }
 // ---- 일괄 등록: 링크가 2개 이상이면 줄마다 나눠 대기 목록으로 ----
 const BULK_LS='buyBulkQueueV1';
@@ -1762,7 +1763,10 @@ function buyComplex(x) {
   return findComplex(data, x.apt, (x.dong || '').trim(), Number(x.price) || 0);
 }
 const pctGap = (a, b) => (!a || !b ? null : Math.round((a / b - 1) * 1000) / 10);
+// 전세·월세 매물: 매매 실거래와 비교하면 가짜로 싸게 보이므로 점수·순위·알림에서 뺀다
+const isRentListing = (x) => { const t = (x.memo || '') + ' ' + (x.raw || ''); return /(전세|월세)\s*\d/.test(t) && !/(매매\s*\d|세안고|안고|승계)/.test(t); };
 function buyEval(x) {
+  if (isRentListing(x)) return {c: null, rent: true, fairGap: null, lastGap: null, highGap: null, priceScore: null, buildingScore: null, score: -1, label: '전세·월세', lowFloor: false};
   const c = buyComplex(x), p = Number(x.price) || 0;
   const fairGap = c && c.med6 ? pctGap(p, c.med6) : null;
   const lastGap = c && c.last_price ? pctGap(p, c.last_price) : null;
@@ -1875,7 +1879,7 @@ function buyReason(x,e){
   return bits.join(' · ') || '비교 데이터 수집 중';
 }
 function buySummaryText(rows=null){
-  const list=(rows||buyListings).slice().sort((a,b)=>buyEval(b).score-buyEval(a).score);
+  const list=(rows||buyListings).filter((x)=>!isRentListing(x)).slice().sort((a,b)=>buyEval(b).score-buyEval(a).score);
   const lines=[`경기 남부 84㎡ 관심 매물 요약 (${new Date().toLocaleDateString('ko-KR')})`,`대시보드: ${location.href}`,''];
   list.slice(0,12).forEach((x,i)=>{const e=buyEval(x);lines.push(`${i+1}. ${x.apt}${x.dong?' · '+x.dong:''} / ${(x.price/10000).toFixed(2)}억 / ${e.score}점 ${e.label} / ${buyReason(x,e)}`);if(x.url)lines.push(`   ${x.url}`);});
   return lines.join('\n');
@@ -1904,13 +1908,13 @@ function buyRender() {
   // 실거래 단지와 연결 안 된 매물은 점수를 믿을 수 없어서 순위·요약에서 빼고 따로 표시한다
   const loaded = (x) => !!buyDataFor(x);
   const sorted = buyListings.slice().sort((a,b) => (isWatch(a) - isWatch(b)) || (!ev.get(a).c - !ev.get(b).c) || (ev.get(b).score - ev.get(a).score));
-  sorted.filter((x) => !isWatch(x)).forEach((x)=>{const e=ev.get(x);if(!e.c){if(loaded(x))noMatch++;return;}const hist=x.history||[],first=hist.length?Number(hist[0].price):x.price,chg=pctGap(x.price,first);if(chg!=null&&chg<0)cuts++;if(e.fairGap!=null&&e.fairGap<=-5)cheap++;if(!best||e.score>best.eval.score)best={x,eval:e};});
-  const visible = sorted.filter((x)=>buyFilter==='nomatch'?(!ev.get(x).c&&!isWatch(x)):buyMatchesFilter(x,ev.get(x)));
+  sorted.filter((x) => !isWatch(x)).forEach((x)=>{const e=ev.get(x);if(e.rent)return;if(!e.c){if(loaded(x))noMatch++;return;}const hist=x.history||[],first=hist.length?Number(hist[0].price):x.price,chg=pctGap(x.price,first);if(chg!=null&&chg<0)cuts++;if(e.fairGap!=null&&e.fairGap<=-5)cheap++;if(!best||e.score>best.eval.score)best={x,eval:e};});
+  const visible = sorted.filter((x)=>buyFilter==='nomatch'?(!ev.get(x).c&&!isWatch(x)&&!ev.get(x).rent):buyMatchesFilter(x,ev.get(x)));
   visible.forEach((x) => box.appendChild(buyCard(x, ev.get(x))));
   $('buyNoMatchBtn').hidden = !noMatch && buyFilter !== 'nomatch';
   $('buyNoMatchNote').hidden = !noMatch;
   $('buyNoMatchNote').textContent = `⚠ ${noMatch}건은 실거래 단지와 연결되지 않아 비교·점수에서 빠졌습니다. 점선 카드에서 실거래 단지를 골라 주세요.`;
-  $('buyCount').textContent = buyListings.filter((x) => !isWatch(x)).length; $('buyCuts').textContent = cuts; $('buyCheap').textContent = cheap;
+  $('buyCount').textContent = buyListings.filter((x) => !isWatch(x) && !ev.get(x).rent).length; $('buyCuts').textContent = cuts; $('buyCheap').textContent = cheap;
   $('buyViewCount').textContent = visible.length+'개 표시';
   $('buyHeroTitle').textContent = best ? `${best.x.apt} · ${best.eval.score}점 ${best.eval.label}` : '관심 매물을 등록해 보세요';
   $('buyHeroReason').textContent = best ? `호가 ${(best.x.price/10000).toFixed(2)}억 · ${buyReason(best.x,best.eval)}` : '실거래·6개월 기대가·신고가·건물품질을 함께 비교해 가장 유리한 후보를 먼저 보여줍니다.';
@@ -1940,10 +1944,11 @@ function priceBar(x, e) {
 }
 function buyCard(x, e) {
   const isW = x.source === 'watch', c = e.c, el = (tag, cls, text) => { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; };
-  const card = el('div', 'bcard' + (!c && !isW && buyDataFor(x) ? ' nm' : ''));
+  const card = el('div', 'bcard' + (!c && !isW && !e.rent && buyDataFor(x) ? ' nm' : ''));
   const r1 = el('div', 'r1'), nm = el('b', '', x.apt); if (x.dong) nm.appendChild(el('span', 'dg', ' · ' + x.dong));
   r1.appendChild(nm);
   if (isW) r1.appendChild(el('span', 'sc', '관심 단지'));
+  else if (e.rent) r1.appendChild(el('span', 'sc', '전세·월세 · 비교 제외'));
   else if (c) r1.appendChild(el('span', 'sc ' + (e.score >= 65 ? 'g' : e.score >= 50 ? 'w' : 'b'), e.score + '점 · ' + e.label));
   card.appendChild(r1);
   const hist = x.history || [], first = hist.length ? Number(hist[0].price) : Number(x.price), chg = pctGap(x.price, first);
@@ -1967,7 +1972,8 @@ function buyCard(x, e) {
     if (e.highGap != null) g.appendChild(gp('신고가 대비', e.highGap, -10));
     g.appendChild(el('span', '', e.buildingScore == null ? '건물 수집 대기' : '건물 ' + e.buildingScore + '점'));
     card.appendChild(g);
-  } else if (isW && c) {
+  } else if (e.rent) card.appendChild(el('div', 'gaps', '전세·월세 매물이라 매매 실거래와 비교하지 않습니다. 매수 점수·알림에서도 빠집니다.'));
+  else if (isW && c) {
     const sig = watchSignals(c); card.appendChild(el('div', 'gaps', sig.length ? '신호: ' + sig.map((v) => v.t).join(', ') : '특이 신호 없음'));
   } else if (!c && !buyDataFor(x)) card.appendChild(el('div', 'gaps', '실거래 단지와 맞춰 보는 중…'));
   else if (!c) card.appendChild(buyFixBox(x));
@@ -2310,8 +2316,9 @@ async function cheapListings() {
   if (!buyListings.length) { $('clNote').textContent = '관심 매물이 없습니다. ‘매물 추가’로 호가를 넣으면 여기서 비교합니다.'; return; }
   $('clNote').textContent = '비교 중…';
   try {
-    const byId = new Map(buyListings.map((x) => [x.id, x]));
-    const rows = await buyRpc('listing_compare', {p_rows: buyListings.map((x) => ({id: x.id, apt: canonKey(x.apt), dong: x.dong || '', area: Number(x.area) || 84, floor: x.floor == null ? null : Number(x.floor), price: Number(x.price)}))});
+    const sale = buyListings.filter((x) => x.source !== 'watch' && !isRentListing(x)), rentN = buyListings.filter(isRentListing).length;
+    const byId = new Map(sale.map((x) => [x.id, x]));
+    const rows = await buyRpc('listing_compare', {p_rows: sale.map((x) => ({id: x.id, apt: canonKey(x.apt), dong: x.dong || '', area: Number(x.area) || 84, floor: x.floor == null ? null : Number(x.floor), price: Number(x.price)}))});
     const isCheap = (r) => cheap.lFloor ? (r.band_n >= 2 && r.band_diff_pct != null && r.band_diff_pct <= -10) : (r.diff_pct != null && r.diff_pct <= -10);
     const show = cheap.lCheap ? rows.filter(isCheap) : rows;
     if (cheap.lFloor) show.sort((a, b) => (a.band_diff_pct ?? 999) - (b.band_diff_pct ?? 999));
@@ -2327,7 +2334,7 @@ async function cheapListings() {
     });
     const ref = rows[0] ? rows[0].ref_date : '';
     $('clNote').textContent = (cheap.lCheap ? show.length + '개가 10% 이상 쌈 (전체 ' + rows.length + '개 중)' : '전체 ' + rows.length + '개') +
-      (ref ? ' · 기준일 ' + ref + '부터 90일, 같은 단지·면적(±1.5㎡) 실거래' : '') + ' · 괄호는 비교한 거래 건수. 층 구간은 비교 거래 2건 이상일 때만 판정합니다.' +
+      (ref ? ' · 기준일 ' + ref + '부터 90일, 같은 단지·면적(±1.5㎡) 실거래' : '') + ' · 괄호는 비교한 거래 건수. 층 구간은 비교 거래 2건 이상일 때만 판정합니다.' + (rentN ? ' · 전세·월세 ' + rentN + '건은 매매가 아니라서 뺐습니다.' : '') +
       (buyCloud ? '' : ' · 지금은 이 기기에 저장된 매물만 봅니다(관심 매물 탭에서 PIN 연결 시 서버 목록).');
   } catch (e) { $('clNote').textContent = '비교하지 못했습니다: ' + e.message; }
 }

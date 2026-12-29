@@ -122,6 +122,12 @@ def evaluate(x, complexes):
             "price_score": price_score, "building_score": building_score, "score": score, "label": label, "cut": cut}
 
 
+def is_rent(x):
+    """페이지의 isRentListing()과 같은 규칙: 전세·월세 매물은 매매 실거래와 비교하지 않는다."""
+    t = f"{x.get('memo') or ''} {x.get('raw') or ''}"
+    return bool(re.search(r"(전세|월세)\s*\d", t)) and not re.search(r"(매매\s*\d|세안고|안고|승계)", t)
+
+
 def watch_fair(c):
     if not c:
         return None
@@ -174,6 +180,10 @@ def main():
         for sig in watch_signals(c):
             watch_hits.append((x, c, sig))
     listings = [v for v in listings if v.get("source") != "watch"]
+    rent = [v for v in listings if is_rent(v)]
+    if rent:
+        print(f"전세·월세 매물 {len(rent)}건은 매수 후보 비교에서 뺍니다: " + ", ".join(v.get("apt") or "" for v in rent))
+    listings = [v for v in listings if not is_rent(v)]
     rows = [evaluate(x, by_range[area_range(x)]) for x in listings]
     # 의미 있는 후보만: 매수 검토 이상 또는 최초가 대비 2%+ 인하
     for r in rows:
